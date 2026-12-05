@@ -117,6 +117,8 @@ def cb_filelist(args):
     if 'ignore_directories' in config:
         ignore_directories = config['ignore_directories']
 
+    encoding = config.get('blog_encoding', 'utf-8')
+
     m = re.compile(r'^%s' % config['tag_url']).match(data['url'])
     if m:
         tag = re.sub("%s" % config['tag_url'], '', data['url'])
@@ -128,7 +130,8 @@ def cb_filelist(args):
                     directory = os.path.dirname(entry_location)
                     if os.path.split(directory)[1] in ignore_directories:
                         continue
-                    contents = open(entry_location, 'r', encoding="utf-8").read()
+                    contents = open(entry_location, 'r',
+                                    encoding=encoding).read()
                     m = re.compile(r'\n#tags\s+(.*)\n').search(contents)
                     if (m and tag in m.group(1).split(',')) \
                        or (not m and tag == 'untagged'):
@@ -198,7 +201,8 @@ class TagCloud:
 
         tags_dic = {}
         for i in elist:
-            f = open(i, 'r', encoding="utf-8")
+            f = open(i, 'r',
+                     encoding=config.get('blog_encoding', 'utf-8'))
             contents = f.read()
             f.close()
 

@@ -32,7 +32,8 @@ def cb_filestat(args):
     config = request.get_configuration()
     filename = args["filename"]
     fullname = os.path.join(config["datadir"], filename)
-    with open(fullname, "r", encoding="utf-8") as f:
+    encoding = config.get("blog_encoding", "utf-8")
+    with open(fullname, "r", encoding=encoding) as f:
         contents = f.read()
         m = _regexp.search(contents)
         if m:
