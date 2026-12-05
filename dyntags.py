@@ -109,7 +109,7 @@ def cb_filelist(args):
     data = request.get_data()
     new_files = []
 
-    tagfileswithext = ["txt", "rst"]
+    tagfileswithext = ["txt", "blx", "rst"]
     if 'taggable_files' in config:
         tagfileswithext = config['taggable_files']
 
@@ -128,7 +128,7 @@ def cb_filelist(args):
                     directory = os.path.dirname(entry_location)
                     if os.path.split(directory)[1] in ignore_directories:
                         continue
-                    contents = open(entry_location, 'r').read()
+                    contents = open(entry_location, 'r', encoding="utf-8").read()
                     m = re.compile(r'\n#tags\s+(.*)\n').search(contents)
                     if (m and tag in m.group(1).split(',')) \
                        or (not m and tag == 'untagged'):
@@ -138,13 +138,22 @@ def cb_filelist(args):
                         new_files.append((tmpentry._mtime, tmpentry))
 
     if new_files:
-        new_files.sort()
+        new_files.sort(key=lambda x: x[0])
         new_files.reverse()
 
         myentries = []
         for myentry in new_files:
             myentries.append(myentry[1])
-        return myentries
+
+        # run the truncatelist callback so that pager plugins
+        # (e.g. wbgpager) can paginate the tag listing
+        from Pyblosxom.blosxom import blosxom_truncate_list_handler
+        data['truncate'] = config.get('truncate_tags', True)
+        return tools.run_callback('truncatelist',
+                                  {'request': request,
+                                   'entry_list': myentries},
+                                  donefunc=lambda x: x is not None,
+                                  defaultfunc=blosxom_truncate_list_handler)
 
 
 def cb_story(args):
@@ -189,7 +198,7 @@ class TagCloud:
 
         tags_dic = {}
         for i in elist:
-            f = open(i, 'r')
+            f = open(i, 'r', encoding="utf-8")
             contents = f.read()
             f.close()
 

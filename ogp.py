@@ -50,8 +50,6 @@ def cb_prepare(args):
         if len(entries) == 1 and config.get('ogp_fb_author_url'):
             elems['article:author'] = config.get('ogp_fb_author_url')
         body = entry['body']
-        if isinstance(body, unicode):
-            body = body.encode(config.get('blog_encoding', 'utf-8'))
         line = _DESC_REGEXP.sub('', body.split("\n")[0])
         elems['og:description'] = tools.escape_text(line)
         images = [x[1] for x in _IMG_REGEXP.findall(body)]

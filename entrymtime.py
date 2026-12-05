@@ -32,7 +32,7 @@ def cb_filestat(args):
     config = request.get_configuration()
     filename = args["filename"]
     fullname = os.path.join(config["datadir"], filename)
-    with open(fullname, "r") as f:
+    with open(fullname, "r", encoding="utf-8") as f:
         contents = f.read()
         m = _regexp.search(contents)
         if m:
