@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_recent_lists_the_entries_newest_first(blog):
     blog.write_entry("old.txt", title="Old post", mtime=1500000000)
     blog.write_entry("new.txt", title="New post", mtime=1600000000)
@@ -67,6 +70,10 @@ def write_numbered_entries(blog, count):
                          mtime=1600000000 + i)
 
 
+# In the tests below num_entries=1 is the setting of Pyblosxom itself:
+# the page shows one entry, and the list must not follow it.
+
+
 def test_ten_entries_are_listed_by_default(blog):
     write_numbered_entries(blog, 12)
 
@@ -91,10 +98,86 @@ def test_recent_num_entries_sets_the_number_of_entries(blog):
     assert ">Post 08</a>" not in recent
 
 
-def test_verify_installation(blog):
+def test_recent_num_entries_can_be_a_string_of_digits(blog):
+    write_numbered_entries(blog, 12)
+
+    result = blog.render("/", load_plugins=["recent"], num_entries=1,
+                         recent_num_entries="3")
+
+    recent = result.body.split('<ul id="recententries">')[1].split("</ul>")[0]
+    assert recent.count("<li>") == 3
+
+
+def test_recent_num_entries_zero_gives_an_empty_list(blog):
+    write_numbered_entries(blog, 12)
+
+    result = blog.render("/", load_plugins=["recent"], num_entries=1,
+                         recent_num_entries=0)
+
+    assert result.status == "200 OK"
+    recent = result.body.split('<ul id="recententries">')[1].split("</ul>")[0]
+    assert recent.count("<li>") == 0
+
+
+@pytest.mark.parametrize("value", ["many", -1, None, 2.5])
+def test_bad_recent_num_entries_falls_back_to_ten(blog, value):
+    write_numbered_entries(blog, 12)
+
+    result = blog.render("/", load_plugins=["recent"], num_entries=1,
+                         recent_num_entries=value)
+
+    assert result.status == "200 OK"
+    recent = result.body.split('<ul id="recententries">')[1].split("</ul>")[0]
+    assert recent.count("<li>") == 10
+
+
+def test_link_is_percent_encoded(blog):
+    blog.write_entry("my cat/a&b 100%.txt", title="Odd name")
+
+    result = blog.render("/", load_plugins=["recent"])
+
+    assert ('<li><a href="http://example.com/blog/'
+            'my%20cat/a%26b%20100%25.html">Odd name</a></li>') in result.body
+
+
+def test_non_ascii_names_are_kept_in_the_link(blog):
+    blog.write_entry("日記/今日.txt", title="Today")
+
+    result = blog.render("/", load_plugins=["recent"])
+
+    assert ('<li><a href="http://example.com/blog/日記/今日.html">'
+            'Today</a></li>') in result.body
+
+
+def load_recent(blog, **config):
     blog.write_entry("first.txt")
-    blog.render("/", load_plugins=["recent"])
-
+    blog.render("/", load_plugins=["recent"], **config)
     import recent
+    return recent
 
-    assert recent.verify_installation(None)
+
+class FakeRequest:
+    def __init__(self, config):
+        self._config = config
+
+    def get_configuration(self):
+        return self._config
+
+
+def test_verify_installation(blog):
+    recent = load_recent(blog)
+
+    assert recent.verify_installation(FakeRequest({}))
+    assert recent.verify_installation(FakeRequest({"recent_num_entries": 5}))
+
+
+@pytest.mark.parametrize("value", ["many", -1, None, 2.5])
+def test_verify_installation_reports_a_bad_recent_num_entries(
+        blog, value, capsys):
+    recent = load_recent(blog)
+
+    ok = recent.verify_installation(
+        FakeRequest({"recent_num_entries": value}))
+
+    assert not ok
+    assert "recent_num_entries" in capsys.readouterr().out
