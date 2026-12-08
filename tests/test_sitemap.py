@@ -63,12 +63,25 @@ def test_path_is_percent_encoded(blog):
             in result.body)
 
 
-def test_non_ascii_names_are_kept(blog):
+def test_non_ascii_names_are_percent_encoded_as_utf8(blog):
     blog.write_entry("日記/今日.txt")
 
     result = blog.render("/sitemap.xml", load_plugins=["sitemap"])
 
-    assert locs(result) == ["http://example.com/blog/日記/今日.html"]
+    assert locs(result) == ["http://example.com/blog/"
+                            "%E6%97%A5%E8%A8%98/%E4%BB%8A%E6%97%A5.html"]
+
+
+def test_name_that_blog_encoding_cannot_encode(blog):
+    # Pyblosxom encodes the body in blog_encoding, and EUC-JP has no
+    # emoji; the body must not contain one
+    blog.write_entry("\U0001F600.txt")
+
+    result = blog.render("/sitemap.xml", load_plugins=["sitemap"],
+                         blog_encoding="euc-jp")
+
+    result.body.encode("euc-jp")
+    assert locs(result) == ["http://example.com/blog/%F0%9F%98%80.html"]
 
 
 def test_base_url_is_escaped_for_xml(blog):
@@ -159,3 +172,23 @@ def test_verify_installation_reports_a_bad_sitemap_url(blog, value, capsys):
 
     assert not ok
     assert "sitemap_url" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("value", ["/blog", "", "example.com/blog"])
+def test_verify_installation_reports_a_base_url_that_is_not_absolute(
+        blog, value, capsys):
+    # the sitemap protocol wants absolute URLs
+    sitemap = load_sitemap(blog)
+
+    ok = sitemap.verify_installation(FakeRequest({"base_url": value}))
+
+    assert not ok
+    assert "base_url" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("value", ["http://example.com/blog",
+                                   "https://example.com"])
+def test_verify_installation_accepts_an_absolute_base_url(blog, value):
+    sitemap = load_sitemap(blog)
+
+    assert sitemap.verify_installation(FakeRequest({"base_url": value}))
