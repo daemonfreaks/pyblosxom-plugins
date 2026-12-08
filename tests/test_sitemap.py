@@ -112,6 +112,15 @@ def test_sitemap_url_sets_the_path(blog):
     assert "<urlset" not in default.body
 
 
+def test_a_bad_sitemap_url_serves_no_sitemap(blog):
+    blog.write_entry("first.txt")
+
+    result = blog.render("sitemap.xml", load_plugins=["sitemap"],
+                         sitemap_url="sitemap.xml")
+
+    assert "<urlset" not in result.body
+
+
 def test_blog_without_entries_gives_an_empty_sitemap(blog):
     result = blog.render("/sitemap.xml", load_plugins=["sitemap"])
 
