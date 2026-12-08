@@ -55,7 +55,10 @@ class Blog:
         self._monkeypatch = monkeypatch
         self.datadir = os.path.join(root, "entries")
         self.flavourdir = os.path.join(root, "flavours")
+        self.plugindir = os.path.join(root, "plugins")
+        self._test_plugins = []
         os.makedirs(self.datadir)
+        os.makedirs(self.plugindir)
         for taste, templates in TEMPLATES.items():
             for name, text in templates.items():
                 self.write_template(taste, name, text)
@@ -82,6 +85,18 @@ class Blog:
             os.utime(path, (mtime, mtime))
         return path
 
+    def write_plugin(self, name, source):
+        """
+        Writes a plugin for the test into a directory of its own, which
+        is in plugin_dirs next to the plugins of the repository.  Name
+        it in ``load_plugins`` to load it.
+        """
+        path = os.path.join(self.plugindir, name + ".py")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(source)
+        self._test_plugins.append(name)
+        return path
+
     def _start_like_a_new_process(self):
         """
         Pyblosxom loads the plugins once for the process and keeps them
@@ -93,7 +108,7 @@ class Blog:
         self._monkeypatch.setattr(plugin_utils, "plugins", [])
         self._monkeypatch.setattr(plugin_utils, "callbacks", {})
         self._monkeypatch.setattr(plugin_utils, "bad_plugins", [])
-        for name in PLUGIN_NAMES:
+        for name in PLUGIN_NAMES + self._test_plugins:
             self._monkeypatch.delitem(sys.modules, name, raising=False)
 
     def render(self, path_info="/", query_string="", cookie=None,
@@ -110,7 +125,7 @@ class Blog:
         config.setdefault("flavourdir", self.flavourdir)
         config.setdefault("blog_title", "Test blog")
         config.setdefault("base_url", "http://example.com/blog")
-        config.setdefault("plugin_dirs", [PLUGIN_DIR])
+        config.setdefault("plugin_dirs", [PLUGIN_DIR, self.plugindir])
         config.setdefault("load_plugins", list(load_plugins))
         environ = {"REQUEST_METHOD": "GET",
                    "PATH_INFO": path_info,
