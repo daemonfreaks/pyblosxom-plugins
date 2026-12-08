@@ -1,0 +1,7 @@
+# What the tests need: "python -m pip install -r requirements-test.txt".
+pytest
+# entrymtime parses dates with it.
+python-dateutil
+# Pyblosxom 2.0 is not on PyPI yet.  Pinned to the newest release
+# candidate; move to the final release when it is out.
+pyblosxom @ git+https://github.com/daemonfreaks/pyblosxom@v2.0.0rc2

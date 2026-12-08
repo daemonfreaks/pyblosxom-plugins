@@ -1,0 +1,146 @@
+"""
+A small blog on disk, and a way to take a request through Pyblosxom
+with the plugins of this repository loaded.
+"""
+
+import glob
+import io
+import locale
+import os
+import sys
+
+import pytest
+
+from Pyblosxom import plugin_utils, tools
+from Pyblosxom.pyblosxom import Pyblosxom
+
+# The plugins are the .py files in the root of the repository.
+PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PLUGIN_NAMES = [os.path.splitext(os.path.basename(path))[0]
+                for path in glob.glob(os.path.join(PLUGIN_DIR, "*.py"))]
+
+# The templates print the variables that the plugins set, each in a
+# place that a test can find.
+TEMPLATES = {
+    "html": {
+        "content_type": "text/html",
+        "head": "<html><head>\n"
+                "<title>$(blog_title) $(entry_title)</title>\n"
+                "$(ogp_tag)\n"
+                "</head><body>\n"
+                "<div id=\"recent\">$(recent)</div>\n",
+        "story": "<div class=\"story\"><h2>$(title)</h2>\n"
+                 "<span class=\"date\">$(yr)-$(mo_num)-$(da)</span>\n"
+                 "$(body)</div>\n",
+        "foot": "</body></html>\n",
+    },
+    "sp": {
+        "content_type": "text/html",
+        "head": "<html><body class=\"sp\">\n",
+        "story": "<div class=\"story\"><h2>$(title)</h2>$(body)</div>\n",
+        "foot": "</body></html>\n",
+    },
+}
+
+
+class Result:
+    def __init__(self, status, headers, body):
+        self.status = status
+        self.headers = headers
+        self.body = body
+
+
+class Blog:
+    def __init__(self, root, monkeypatch):
+        self._monkeypatch = monkeypatch
+        self.datadir = os.path.join(root, "entries")
+        self.flavourdir = os.path.join(root, "flavours")
+        os.makedirs(self.datadir)
+        for taste, templates in TEMPLATES.items():
+            for name, text in templates.items():
+                self.write_template(taste, name, text)
+
+    def write_template(self, taste, name, text):
+        path = os.path.join(self.flavourdir, taste + ".flav", name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(text)
+
+    def write_entry(self, filename, title="First post",
+                    body="<p>Hello there</p>", metadata=(), mtime=None):
+        """
+        Writes an entry file: the title, the "#name value" metadata
+        lines, then the body.  ``mtime`` (seconds since the epoch) sets
+        the modification time of the file.
+        """
+        path = os.path.join(self.datadir, filename)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        lines = [title] + list(metadata) + [body]
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("\n".join(lines) + "\n")
+        if mtime is not None:
+            os.utime(path, (mtime, mtime))
+        return path
+
+    def _start_like_a_new_process(self):
+        """
+        Pyblosxom loads the plugins once for the process and keeps them
+        in plugin_utils, and Python keeps the imported plugin modules
+        with their globals.  Forgets both, so that the next request
+        imports the plugins named in its own load_plugins afresh.
+        monkeypatch puts everything back after the test.
+        """
+        self._monkeypatch.setattr(plugin_utils, "plugins", [])
+        self._monkeypatch.setattr(plugin_utils, "callbacks", {})
+        self._monkeypatch.setattr(plugin_utils, "bad_plugins", [])
+        for name in PLUGIN_NAMES:
+            self._monkeypatch.delitem(sys.modules, name, raising=False)
+
+    def render(self, path_info="/", query_string="", cookie=None,
+               load_plugins=(), **config):
+        """
+        Takes a GET request through Pyblosxom with the plugins named in
+        ``load_plugins`` and returns the status, the headers and the
+        body.  Keyword arguments are added to the configuration.
+
+        Every call starts with no plugin loaded, as a new process would.
+        """
+        self._start_like_a_new_process()
+        config.setdefault("datadir", self.datadir)
+        config.setdefault("flavourdir", self.flavourdir)
+        config.setdefault("blog_title", "Test blog")
+        config.setdefault("base_url", "http://example.com/blog")
+        config.setdefault("plugin_dirs", [PLUGIN_DIR])
+        config.setdefault("load_plugins", list(load_plugins))
+        environ = {"REQUEST_METHOD": "GET",
+                   "PATH_INFO": path_info,
+                   "QUERY_STRING": query_string,
+                   "HTTP_HOST": "example.com",
+                   "wsgi.url_scheme": "http",
+                   "wsgi.input": io.BytesIO()}
+        if cookie is not None:
+            environ["HTTP_COOKIE"] = cookie
+        p = Pyblosxom(config, environ)
+        p.run()
+        # Pyblosxom goes on without a plugin that fails to import (run()
+        # is what imports them); a test must not pass or fail because
+        # of that.
+        assert not plugin_utils.bad_plugins, plugin_utils.bad_plugins
+        response = p.get_response()
+        response.seek(0)
+        return Result(response.status, dict(response.get_headers()),
+                      response.read())
+
+
+@pytest.fixture
+def blog(tmp_path, monkeypatch):
+    # A request replaces what the tools module holds (the configuration
+    # and the month names of the locale), adds plugin_dirs to sys.path
+    # and sets the locale when the configuration has one.  Blog.render
+    # takes care of the plugins.
+    for name in ("_config", "month2num", "num2month", "MONTHS"):
+        monkeypatch.setattr(tools, name, getattr(tools, name))
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    saved_locale = locale.setlocale(locale.LC_ALL)
+    yield Blog(str(tmp_path), monkeypatch)
+    locale.setlocale(locale.LC_ALL, saved_locale)
