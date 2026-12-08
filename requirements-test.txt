@@ -1,5 +1,7 @@
 # What the tests need: "python -m pip install -r requirements-test.txt".
 pytest
+# For "python -m pytest --cov"; the settings are in .coveragerc.
+pytest-cov
 # entrymtime parses dates with it.
 python-dateutil
 # Pyblosxom 2.0 is not on PyPI yet.  Pinned to the newest release

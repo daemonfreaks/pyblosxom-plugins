@@ -1,0 +1,13 @@
+# Measured only when asked for: "python -m pytest --cov".
+[run]
+# The plugins are the .py files in the root of the repository.  A
+# plugin that no test loads is listed too, at 0%.
+source = .
+branch = true
+# The tests themselves are not what is being measured.
+omit =
+    tests/*
+    .venv/*
+
+[report]
+show_missing = true
