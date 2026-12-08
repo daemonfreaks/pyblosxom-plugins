@@ -3,7 +3,9 @@ A small blog on disk, and a way to take a request through Pyblosxom
 with the plugins of this repository loaded.
 """
 
+import glob
 import io
+import locale
 import os
 import sys
 
@@ -14,6 +16,8 @@ from Pyblosxom.pyblosxom import Pyblosxom
 
 # The plugins are the .py files in the root of the repository.
 PLUGIN_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PLUGIN_NAMES = [os.path.splitext(os.path.basename(path))[0]
+                for path in glob.glob(os.path.join(PLUGIN_DIR, "*.py"))]
 
 # The templates print the variables that the plugins set, each in a
 # place that a test can find.
@@ -47,7 +51,8 @@ class Result:
 
 
 class Blog:
-    def __init__(self, root):
+    def __init__(self, root, monkeypatch):
+        self._monkeypatch = monkeypatch
         self.datadir = os.path.join(root, "entries")
         self.flavourdir = os.path.join(root, "flavours")
         os.makedirs(self.datadir)
@@ -77,13 +82,30 @@ class Blog:
             os.utime(path, (mtime, mtime))
         return path
 
+    def _start_like_a_new_process(self):
+        """
+        Pyblosxom loads the plugins once for the process and keeps them
+        in plugin_utils, and Python keeps the imported plugin modules
+        with their globals.  Forgets both, so that the next request
+        imports the plugins named in its own load_plugins afresh.
+        monkeypatch puts everything back after the test.
+        """
+        self._monkeypatch.setattr(plugin_utils, "plugins", [])
+        self._monkeypatch.setattr(plugin_utils, "callbacks", {})
+        self._monkeypatch.setattr(plugin_utils, "bad_plugins", [])
+        for name in PLUGIN_NAMES:
+            self._monkeypatch.delitem(sys.modules, name, raising=False)
+
     def render(self, path_info="/", query_string="", cookie=None,
                load_plugins=(), **config):
         """
         Takes a GET request through Pyblosxom with the plugins named in
         ``load_plugins`` and returns the status, the headers and the
         body.  Keyword arguments are added to the configuration.
+
+        Every call starts with no plugin loaded, as a new process would.
         """
+        self._start_like_a_new_process()
         config.setdefault("datadir", self.datadir)
         config.setdefault("flavourdir", self.flavourdir)
         config.setdefault("blog_title", "Test blog")
@@ -99,10 +121,11 @@ class Blog:
         if cookie is not None:
             environ["HTTP_COOKIE"] = cookie
         p = Pyblosxom(config, environ)
-        # Pyblosxom goes on without a plugin that fails to import; a
-        # test must not pass or fail because of that.
-        assert not plugin_utils.bad_plugins, plugin_utils.bad_plugins
         p.run()
+        # Pyblosxom goes on without a plugin that fails to import (run()
+        # is what imports them); a test must not pass or fail because
+        # of that.
+        assert not plugin_utils.bad_plugins, plugin_utils.bad_plugins
         response = p.get_response()
         response.seek(0)
         return Result(response.status, dict(response.get_headers()),
@@ -111,14 +134,13 @@ class Blog:
 
 @pytest.fixture
 def blog(tmp_path, monkeypatch):
-    # Pyblosxom loads the plugins once for the process and keeps them
-    # in plugin_utils.  Each test starts with nothing loaded, so that
-    # its own load_plugins is used.  A request also replaces the
-    # configuration that tools holds and adds plugin_dirs to sys.path;
-    # monkeypatch puts all of it back after the test.
-    monkeypatch.setattr(plugin_utils, "plugins", [])
-    monkeypatch.setattr(plugin_utils, "callbacks", {})
-    monkeypatch.setattr(plugin_utils, "bad_plugins", [])
-    monkeypatch.setattr(tools, "_config", tools._config)
+    # A request replaces what the tools module holds (the configuration
+    # and the month names of the locale), adds plugin_dirs to sys.path
+    # and sets the locale when the configuration has one.  Blog.render
+    # takes care of the plugins.
+    for name in ("_config", "month2num", "num2month", "MONTHS"):
+        monkeypatch.setattr(tools, name, getattr(tools, name))
     monkeypatch.setattr(sys, "path", list(sys.path))
-    return Blog(str(tmp_path))
+    saved_locale = locale.setlocale(locale.LC_ALL)
+    yield Blog(str(tmp_path), monkeypatch)
+    locale.setlocale(locale.LC_ALL, saved_locale)
