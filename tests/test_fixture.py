@@ -27,12 +27,21 @@ def test_each_request_imports_the_plugin_afresh(blog):
     assert "og:type" in result.body
 
 
-def test_a_plugin_that_fails_to_import_fails_the_test(blog, tmp_path):
+def test_a_plugin_that_fails_to_import_fails_the_test(blog):
     blog.write_entry("first.txt")
-    plugin_dir = tmp_path / "plugins"
-    plugin_dir.mkdir()
-    (plugin_dir / "broken_plugin.py").write_text("import no_such_module\n")
+    blog.write_plugin("broken_plugin", "import no_such_module\n")
 
     with pytest.raises(AssertionError, match="broken_plugin"):
-        blog.render("/", plugin_dirs=[str(plugin_dir)],
-                    load_plugins=["broken_plugin"])
+        blog.render("/", load_plugins=["broken_plugin"])
+
+
+def test_a_plugin_written_by_the_test_is_loaded(blog):
+    blog.write_entry("first.txt")
+    blog.write_plugin("sets_recent", """
+def cb_prepare(args):
+    args["request"].get_data()["recent"] = "set by the test plugin"
+""")
+
+    result = blog.render("/", load_plugins=["sets_recent"])
+
+    assert "set by the test plugin" in result.body
