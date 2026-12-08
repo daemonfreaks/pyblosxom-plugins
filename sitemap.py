@@ -15,6 +15,9 @@ To serve the sitemap at another path, set ``sitemap_url`` in
 slash::
 
     py["sitemap_url"] = "/map.xml"
+
+The sitemap protocol wants absolute URLs, so ``base_url`` should be one
+(``http://...`` or ``https://...``) if it is set in ``config.py``.
 """
 
 __author__ = 'Junji NAKANISHI <jun-g@daemonfreaks.com>'
@@ -22,6 +25,7 @@ __version__ = 'version 0.2.20261209'
 __url__ = 'https://github.com/daemonfreaks/pyblosxom-plugins'
 __description__ = 'This is a PyBlosxom plugin that generates sitemap xml.'
 
+from urllib.parse import quote
 from xml.sax.saxutils import escape
 
 from Pyblosxom import tools, entries
@@ -46,11 +50,22 @@ def _is_good_url(url):
 def verify_installation(request):
     config = request.get_configuration()
     url = config.get('sitemap_url', _DEFAULT_URL)
+    good = True
     if not _is_good_url(url):
         print('sitemap_url must be a path that starts with a slash, '
               'but it is %r.  The sitemap will not be served.' % (url,))
-        return False
-    return True
+        good = False
+    # without base_url in config.py, Pyblosxom makes it from the request
+    if 'base_url' in config:
+        base_url = config['base_url']
+        if (not isinstance(base_url, str)
+                or not base_url.startswith(('http://', 'https://'))):
+            print('base_url should be an absolute URL (http://... or '
+                  'https://...), but it is %r.  The URLs in the sitemap '
+                  'will not be absolute, which the sitemap protocol '
+                  'wants.' % (base_url,))
+            good = False
+    return good
 
 
 def cb_handle(args):
@@ -71,8 +86,11 @@ def cb_handle(args):
     for filename in sorted(tools.walk(request, config['datadir'])):
         entry = entries.fileentry.FileEntry(request, filename,
                                             config['datadir'])
+        # everything but unreserved ASCII is percent-encoded (as UTF-8,
+        # which is how Pyblosxom reads the path of a request), so the
+        # path has no character that blog_encoding cannot encode
         loc = '%s/%s.html' % (config['base_url'],
-                              tools.quote_url_path(entry.get('file_path')))
+                              quote(entry.get('file_path'), safe='/'))
         urls.append(TEMPLATE_URL % (escape(loc), entry.get('w3cdate')))
     response.write(TEMPLATE_BASE % (encoding, '\n'.join(urls)))
     return True
