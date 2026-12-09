@@ -13,7 +13,8 @@ Settings in ``config.py``, all of them optional:
 
 ``blog_image_url``
     The image for pages that have no image of their own.  Without it
-    such pages get no ``og:image``.
+    such pages get no ``og:image``.  A relative URL is relative to
+    ``base_url``.
 
 ``ogp_description_length``
     The description of an entry is cut after this many characters.
@@ -34,12 +35,19 @@ __description__ = 'The Open Graph protocol plugin for Pyblosxom'
 __license__ = 'MIT'
 
 import html
+import unicodedata
 from html.parser import HTMLParser
 from urllib import parse
 
 from Pyblosxom import tools
 
 _TAG_TEMPLATE = '<meta property="%s" content="%s" />'
+# Inline elements: their tags can be inside a word.  The tags of all
+# other elements are a break between words.
+_INLINE = frozenset(
+    'a abbr acronym b bdi bdo big cite code data del dfn em font i ins kbd '
+    'mark nobr q rp rt ruby s samp small span strike strong sub sup time tt '
+    'u var wbr'.split())
 _DEFAULT_DESCRIPTION_LENGTH = 200
 
 
@@ -63,14 +71,19 @@ class _Extract(HTMLParser):
         if tag in ('script', 'style'):
             self._skipping += 1
         elif tag == 'img' and self.image is None:
-            self.image = dict(attrs).get('src') or None
-        # an element is a break between words
-        self.text.append(' ')
+            # the first src counts if there are several, as in a browser
+            for name, value in attrs:
+                if name == 'src':
+                    self.image = value or None
+                    break
+        if tag not in _INLINE:
+            self.text.append(' ')
 
     def handle_endtag(self, tag):
         if tag in ('script', 'style') and self._skipping:
             self._skipping -= 1
-        self.text.append(' ')
+        if tag not in _INLINE:
+            self.text.append(' ')
 
     def handle_data(self, data):
         if not self._skipping:
@@ -81,9 +94,11 @@ def _extract(markup):
     """
     Returns the text of the HTML ``markup``, with every run of white
     space as one space, and the src of its first image (or None).
+    ``markup`` that is not a string (an entry from another plugin may
+    have no body) is read as its string, None as nothing.
     """
     extract = _Extract()
-    extract.feed(markup)
+    extract.feed('' if markup is None else str(markup))
     extract.close()
     return ' '.join(''.join(extract.text).split()), extract.image
 
@@ -96,9 +111,12 @@ def _description_length(config):
 
 
 def _cut(text, length):
+    # a letter keeps the combining marks that follow it
+    while length < len(text) and unicodedata.combining(text[length]):
+        length += 1
     if len(text) <= length:
         return text
-    return text[:length].rstrip() + '…'
+    return text[:length].rstrip() + '\N{HORIZONTAL ELLIPSIS}'
 
 
 def cb_prepare(args):
@@ -123,10 +141,10 @@ def cb_prepare(args):
         entry = entries[0]
         url = '%s/%s.html' % (base_url,
                               tools.quote_url_path(entry['file_path']))
-        text, image = _extract(entry['body'])
+        text, image = _extract(entry.get('body'))
         elems['og:type'] = 'article'
         # the title is markup, as the body is
-        elems['og:title'] = _extract(entry['title'])[0]
+        elems['og:title'] = _extract(entry.get('title'))[0]
         elems['og:url'] = url
         if config.get('ogp_fb_author_url'):
             elems['article:author'] = config.get('ogp_fb_author_url')
@@ -145,7 +163,9 @@ def cb_prepare(args):
 
     elems['og:site_name'] = blog_title
 
-    image = image or config.get('blog_image_url')
+    if not image and config.get('blog_image_url'):
+        # a relative URL is relative to the front page of the blog
+        image = parse.urljoin(base_url + '/', str(config['blog_image_url']))
     if image:
         elems['og:image'] = image
 
