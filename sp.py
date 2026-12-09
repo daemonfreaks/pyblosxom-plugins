@@ -1,7 +1,7 @@
 # coding: utf-8
 """
-This plugin lets a visitor switch to the ``sp`` flavour (for example a
-layout for smartphones) and stay in it.  The blog needs an ``sp``
+Lets a visitor switch to the ``sp`` flavour (for example a layout for
+smartphones) and stay in it.  The blog needs an ``sp``
 flavour (``sp.flav``) next to its default one.
 
 - ``?flav=sp`` shows the page in the ``sp`` flavour, as Pyblosxom does
@@ -25,7 +25,7 @@ __author__ = 'Junji NAKANISHI'
 __email__ = 'jun-g at daemonfreaks.com'
 __version__ = '0.3.20261209'
 __url__ = 'https://github.com/daemonfreaks/pyblosxom-plugins'
-__description__ = 'Displays the sp.flav flavour'
+__description__ = 'Lets a visitor switch to the sp flavour and stay in it.'
 __license__ = 'MIT'
 
 _FLAVOUR = 'sp'

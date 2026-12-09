@@ -1,9 +1,7 @@
 # coding: utf-8
 """
-recent.py
-
-This plugin provides a list of the most recent entries in the ``recent``
-variable, as a ``<ul id="recententries">`` of links.  Put ``$(recent)``
+Puts a list of links to the most recent entries into the ``recent``
+variable, as a ``<ul id="recententries">``.  To use, put ``$(recent)``
 in a template, for example ``head`` or ``foot``.
 
 The list has ten entries.  To change that, set ``recent_num_entries``
@@ -19,9 +17,9 @@ The titles are put into the list as they are in the entry files, as
 """
 
 __author__ = 'Junji NAKANISHI <jun-g@daemonfreaks.com>'
-__version__ = 'version 0.2.20261209'
+__version__ = '0.2.20261209'
 __url__ = 'https://github.com/daemonfreaks/pyblosxom-plugins'
-__description__ = 'This is a PyBlosxom plugin that provides recent entry list'
+__description__ = 'Lists the most recent entries.'
 
 import time
 

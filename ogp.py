@@ -1,8 +1,10 @@
 # coding: utf-8
 """
-This plugin is the Open Graph protocol markup to your Pyblosxom blog.
-To use, add the ``$ogp_tag`` variable to your head templates in the
-<head> area.
+Adds Open Graph protocol tags (``og:title``, ``og:image`` and so on) to
+the pages of the blog.  Sites that show a preview of a shared link read
+these tags.  See https://ogp.me/
+
+To use, put ``$(ogp_tag)`` inside ``<head>`` in the head template.
 
 The page of an entry is an ``article``: its title, its URL, the start
 of its text as the description, and its first image.  Every other page
@@ -31,7 +33,7 @@ __author__ = 'Junji NAKANISHI'
 __email__ = 'jun-g at daemonfreaks.com'
 __version__ = '0.1.20261209'
 __url__ = 'https://github.com/daemonfreaks/pyblosxom-plugins'
-__description__ = 'The Open Graph protocol plugin for Pyblosxom'
+__description__ = 'Adds Open Graph protocol tags to the pages.'
 __license__ = 'MIT'
 
 import html
