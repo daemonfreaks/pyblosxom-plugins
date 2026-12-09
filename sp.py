@@ -16,6 +16,9 @@ flavour (``sp.flav``) next to its default one.
 
 The plugin does not look at the user agent.  Link to ``?flav=sp`` and
 ``?flav=html`` from the templates, or set the cookie some other way.
+
+Pages that follow the cookie are sent with ``Vary: Cookie``, because
+the same URL is shown in two flavours.
 """
 
 __author__ = 'Junji NAKANISHI'
@@ -39,13 +42,21 @@ def _has_cookie(header):
     """
     Whether the Cookie header ``header`` has ``mode=sp``.  The header is
     whatever the client sends, so the other cookies in it are not
-    looked at and do not have to be well formed.
+    looked at and do not have to be well formed.  If there are several
+    ``mode`` cookies, the first counts.
     """
     for pair in header.split(';'):
         name, _, value = pair.partition('=')
-        if name.strip() == 'mode' and value.strip().strip('"') == _FLAVOUR:
-            return True
+        if name.strip() == 'mode':
+            # a cookie value may be in double quotes
+            return value.strip() in ('sp', '"sp"')
     return False
+
+
+def _vary_on_cookie(response):
+    """Adds Cookie to the Vary header of the response."""
+    vary = response.get_headers().get('Vary')
+    response.add_header('Vary', '%s, Cookie' % vary if vary else 'Cookie')
 
 
 def cb_prepare(args):
@@ -67,6 +78,9 @@ def cb_prepare(args):
     elif flav == _FLAVOUR:
         response.add_header('Set-Cookie', _SET_COOKIE)
     elif (flav is None
-          and data.get('flavour') == config.get('default_flavour', 'html')
-          and _has_cookie(request.get_http().get('HTTP_COOKIE', ''))):
-        data['flavour'] = _FLAVOUR
+          and data.get('flavour') == config.get('default_flavour', 'html')):
+        # this URL is shown in one of two flavours depending on the
+        # cookie, which a cache has to know
+        _vary_on_cookie(response)
+        if _has_cookie(request.get_http().get('HTTP_COOKIE', '')):
+            data['flavour'] = _FLAVOUR
