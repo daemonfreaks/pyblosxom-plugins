@@ -11,6 +11,8 @@ lines that start with ``#`` right after the title::
     #entrymtime 2020-01-02 03:04:05
     <p>The body of the entry</p>
 
+If there are several such lines, the last one counts.
+
 A date without a time zone is in the local time of the server.  A date
 with one, like ``2020-01-02T03:04:05+09:00``, is that moment.
 
@@ -28,7 +30,6 @@ __url__ = "https://github.com/daemonfreaks/pyblosxom-plugins"
 
 import datetime
 import os
-import re
 import stat
 import time
 
@@ -40,8 +41,6 @@ try:
     _dateutil_is_installed = True
 except ImportError:
     _dateutil_is_installed = False
-
-_regexp = re.compile(r"^#entrymtime\s+(.*)$")
 
 
 def verify_installation(request):
@@ -56,22 +55,28 @@ def verify_installation(request):
 def _metadata_value(lines):
     """
     Returns the value of the #entrymtime line in the metadata of an
-    entry, or None.  The metadata are the lines that start with # right
-    after the title.
+    entry, or None if there is no such line.  The metadata are the
+    lines that start with # right after the title.
+
+    This follows the way Pyblosxom reads them: the name is what comes
+    after the hash, up to the first white space, and the last line of a
+    name is the one that counts.
     """
+    value = None
     for line in lines[1:]:
         if not line.startswith("#"):
             break
-        m = _regexp.match(line.rstrip("\r\n"))
-        if m:
-            return m.group(1).strip()
-    return None
+        meta = line[1:].split(None, 1)
+        if meta and meta[0] == "entrymtime":
+            value = meta[1].strip() if len(meta) > 1 else ""
+    return value
 
 
 def _timestamp(value):
     """
     Returns the date ``value`` in seconds since the epoch.  Raises
-    ValueError or OverflowError if it cannot be read.
+    ValueError, OverflowError or OSError if it cannot be read or is out
+    of the range of the platform.
     """
     if _dateutil_is_installed:
         dt = parser.parse(value)
@@ -90,13 +95,18 @@ def cb_filestat(args):
 
     # replaces bytes that are not valid in blog_encoding, as Pyblosxom
     # does when it reads the entry
-    value = _metadata_value(tools.read_entry_lines(filename, request))
+    try:
+        lines = tools.read_entry_lines(filename, request)
+    except OSError:
+        # a file that cannot be read is for Pyblosxom to deal with
+        return args
+    value = _metadata_value(lines)
     if value is None:
         return args
 
     try:
         timestamp = _timestamp(value)
-    except (ValueError, OverflowError):
+    except (ValueError, OverflowError, OSError):
         # one bad date must not break every page that lists the entry
         tools.get_logger().warning(
             "entrymtime: cannot read the date %r in %s; the entry keeps "
