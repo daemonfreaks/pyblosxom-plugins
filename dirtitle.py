@@ -1,13 +1,15 @@
 # coding: utf-8
 """
-If Pyblosxom is rendering some entries, then this populates the
-``entry_title`` variable for the header template.
+Puts the path of a category or date page into the ``entry_title``
+variable, for the ``<title>`` of the page.
 
 On the page of a category or of a date, ``entry_title`` is the path of
 the page: ``cat/sub`` for ``/cat/sub/``, ``2020/09`` for ``/2020/09``.
-The front page and the pages of single entries are left alone, so this
-plugin goes well with ``Pyblosxom.plugins.entrytitle``, which sets the
-variable on the page of an entry.  Load ``dirtitle`` after it.
+A date after a category is not part of the path: ``/cat/2020/09`` gives
+``cat``.  The front page, the pages of single entries and pages without
+entries are left alone, so this plugin goes well with
+``Pyblosxom.plugins.entrytitle``, which sets the variable on the page
+of an entry.  Load ``dirtitle`` after it.
 
 To use, add the variable to the head template, as it is::
 
@@ -21,14 +23,14 @@ setting::
 
     py["entry_title_template"] = ":: %(title)s"
 
-A template that cannot be filled in is ignored, and the default is
-used.
+This plugin ignores a template that cannot be filled in and uses the
+default; ``entrytitle`` does not.
 """
 
 __author__ = 'Junji NAKANISHI <jun-g@daemonfreaks.com>'
 __version__ = '0.2.20261209'
 __url__ = 'https://github.com/daemonfreaks/pyblosxom-plugins/'
-__description__ = 'Puts entries title in page title.'
+__description__ = 'Puts the path of a category or date page in the page title.'
 __license__ = 'MIT'
 
 import html

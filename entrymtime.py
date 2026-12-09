@@ -1,8 +1,8 @@
 # coding: utf-8
 """
-entrymtime.py
-
-This plugin provides to overwrite entry's mtime using metadata.
+Sets the date of an entry from a line in its metadata, instead of the
+modification time of its file.  The date stays the same when the file
+is edited, copied or checked out again.
 
 Put an ``#entrymtime`` line in the metadata of an entry, which are the
 lines that start with ``#`` right after the title::
@@ -14,7 +14,8 @@ lines that start with ``#`` right after the title::
 If there are several such lines, the last one counts.
 
 A date without a time zone is in the local time of the server.  A date
-with one, like ``2020-01-02T03:04:05+09:00``, is that moment.
+with one, like ``2020-01-02T03:04:05+09:00``, is that moment; Pyblosxom
+shows it in the local time of the server.
 
 With ``python-dateutil`` installed, the date can be in any format that
 ``dateutil.parser`` reads.  Without it, the date has to be in ISO 8601
@@ -27,6 +28,8 @@ warning goes to the log.
 __author__ = "Junji NAKANISHI <jun-g@daemonfreaks.com>"
 __version__ = "0.2.20261209"
 __url__ = "https://github.com/daemonfreaks/pyblosxom-plugins"
+__description__ = "Sets the date of an entry from its metadata."
+__license__ = "MIT"
 
 import datetime
 import os
