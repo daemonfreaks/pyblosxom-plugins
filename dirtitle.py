@@ -20,6 +20,9 @@ The value is ``:: `` followed by the path.  To change that, set
 setting::
 
     py["entry_title_template"] = ":: %(title)s"
+
+A template that cannot be filled in is ignored, and the default is
+used.
 """
 
 __author__ = 'Junji NAKANISHI <jun-g@daemonfreaks.com>'
@@ -34,17 +37,28 @@ import posixpath
 _DEFAULT_TEMPLATE = ':: %(title)s'
 
 
+def _fill(tmpl, path):
+    """
+    Returns the template ``tmpl`` with ``path`` filled in.  Raises
+    TypeError, ValueError or KeyError if the template is not a string
+    that can be filled in with ``%(title)s``.
+    """
+    if not isinstance(tmpl, str):
+        raise TypeError('not a string')
+    if '%(title)s' not in tmpl:
+        raise ValueError('no %(title)s in it')
+    return tmpl % {'title': path}
+
+
 def verify_installation(request):
     config = request.get_configuration()
     tmpl = config.get('entry_title_template', _DEFAULT_TEMPLATE)
     try:
-        if not isinstance(tmpl, str):
-            raise TypeError('not a string')
-        tmpl % {'title': 'path'}
+        _fill(tmpl, 'a/path')
     except (TypeError, ValueError, KeyError) as e:
         print('entry_title_template must be a string with %%(title)s in '
-              'it, like %r, but it is %r (%s: %s).'
-              % (_DEFAULT_TEMPLATE, tmpl, type(e).__name__, e))
+              'it, like %r, but it is %r (%s: %s).  The default is used '
+              'instead.' % (_DEFAULT_TEMPLATE, tmpl, type(e).__name__, e))
         return False
     return True
 
@@ -73,6 +87,14 @@ def cb_head(args):
         tmpl = config.get('entry_title_template', _DEFAULT_TEMPLATE)
         # the path comes from the request, and the template prints the
         # variable as it is
-        path = html.escape(_path(data.get('pi_bl') or ''))
-        entry['entry_title'] = (path and tmpl % {'title': path})
+        pi_bl = data.get('pi_bl')
+        path = html.escape(_path('' if pi_bl is None else str(pi_bl)))
+        if path:
+            try:
+                entry['entry_title'] = _fill(tmpl, path)
+            except (TypeError, ValueError, KeyError):
+                # one wrong setting must not break every listing page
+                entry['entry_title'] = _fill(_DEFAULT_TEMPLATE, path)
+        else:
+            entry['entry_title'] = ''
     return args
