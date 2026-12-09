@@ -1,0 +1,26 @@
+# Static analysis: "ruff check ." (the lint job in the CI runs it).
+# Only the linter is used, not the formatter.
+
+# The oldest Python that Pyblosxom 2.0 supports.
+target-version = "py311"
+line-length = 79
+
+[lint]
+select = [
+    "E", "W",  # pycodestyle
+    "F",       # pyflakes
+    "I",       # the order of imports
+    "B",       # likely bugs
+    "UP",      # syntax of older Pythons
+    "SIM",     # code that can be simpler
+    "C4",      # comprehensions
+    "PIE",     # unnecessary code
+    "ISC",     # strings joined by mistake
+    "RUF",
+]
+ignore = [
+    # "%" formatting is used throughout, as in Pyblosxom itself.
+    "UP031",
+    # "'a b c'.split()" is easier to read than a long list of names.
+    "SIM905",
+]

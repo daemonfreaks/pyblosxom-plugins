@@ -1,4 +1,3 @@
-# coding: utf-8
 """
 Adds Open Graph protocol tags (``og:title``, ``og:image`` and so on) to
 the pages of the blog.  Sites that show a preview of a shared link read

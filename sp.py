@@ -1,4 +1,3 @@
-# coding: utf-8
 """
 Lets a visitor switch to the ``sp`` flavour (for example a layout for
 smartphones) and stay in it.  The blog needs an ``sp``

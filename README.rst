@@ -257,7 +257,17 @@ temporary directory.
    .venv/bin/python -m pytest          # the tests
    .venv/bin/python -m pytest --cov    # with coverage
 
-GitHub Actions runs them on Python 3.11 to 3.14 for every pull request.
+Static analysis is done with ruff_; the rules are in ``ruff.toml``.
+
+.. code-block:: sh
+
+   .venv/bin/python -m pip install -r requirements-lint.txt
+   .venv/bin/python -m ruff check .
+
+GitHub Actions runs the tests on Python 3.11 to 3.14 and ruff for every
+pull request.
+
+.. _ruff: https://docs.astral.sh/ruff/
 
 
 License
