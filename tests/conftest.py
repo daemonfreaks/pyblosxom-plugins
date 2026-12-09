@@ -6,6 +6,7 @@ with the plugins of this repository loaded.
 import glob
 import io
 import locale
+import logging
 import os
 import sys
 import time
@@ -42,6 +43,26 @@ TEMPLATES = {
         "foot": "</body></html>\n",
     },
 }
+
+
+def forget_log_handlers():
+    """
+    Pyblosxom adds a handler to a logger the first time something is
+    logged to a log file, and keeps a note of it in tools for the life
+    of the process.  Takes those handlers off again and closes their
+    files.  Handlers of other classes, such as the ones pytest adds,
+    are left alone.
+    """
+    for key in list(tools._loghandler_registry):
+        logger = logging.getLogger(key.split("|", 1)[1])
+        for handler in list(logger.handlers):
+            if type(handler) in (logging.FileHandler, logging.StreamHandler):
+                logger.removeHandler(handler)
+                handler.close()
+        for log_filter in list(logger.filters):
+            if type(log_filter) is tools.LogFilter:
+                logger.removeFilter(log_filter)
+    tools._loghandler_registry.clear()
 
 
 class Result:
@@ -117,8 +138,11 @@ class Blog:
         in plugin_utils, and Python keeps the imported plugin modules
         with their globals.  Forgets both, so that the next request
         imports the plugins named in its own load_plugins afresh.
-        monkeypatch puts everything back after the test.
+        monkeypatch puts everything back after the test.  The log
+        handlers are forgotten too, so that the next request logs to
+        its own log_file only.
         """
+        forget_log_handlers()
         self._monkeypatch.setattr(plugin_utils, "plugins", [])
         self._monkeypatch.setattr(plugin_utils, "callbacks", {})
         self._monkeypatch.setattr(plugin_utils, "bad_plugins", [])
@@ -171,21 +195,28 @@ def blog(tmp_path, monkeypatch):
         monkeypatch.setattr(tools, name, getattr(tools, name))
     monkeypatch.setattr(sys, "path", list(sys.path))
     saved_locale = locale.setlocale(locale.LC_ALL)
+    forget_log_handlers()
     yield Blog(str(tmp_path), monkeypatch)
+    forget_log_handlers()
     locale.setlocale(locale.LC_ALL, saved_locale)
 
 
 @pytest.fixture
-def set_timezone(monkeypatch):
+def set_timezone():
     """
     Returns a function that sets the local time zone of the process,
     for example ``set_timezone("Asia/Tokyo")``.  The time zone is put
     back after the test.
     """
+    saved = os.environ.get("TZ")
+
     def set_timezone(name):
-        monkeypatch.setenv("TZ", name)
+        os.environ["TZ"] = name
         time.tzset()
 
     yield set_timezone
-    monkeypatch.undo()
+    if saved is None:
+        os.environ.pop("TZ", None)
+    else:
+        os.environ["TZ"] = saved
     time.tzset()

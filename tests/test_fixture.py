@@ -45,3 +45,24 @@ def cb_prepare(args):
     result = blog.render("/", load_plugins=["sets_recent"])
 
     assert "set by the test plugin" in result.body
+
+
+LOGS_A_WARNING = """
+from Pyblosxom import tools
+
+
+def cb_prepare(args):
+    tools.get_logger().warning("warning from the test plugin")
+"""
+
+
+def test_log_file_of_a_test_gets_only_its_own_messages(blog, tmp_path):
+    blog.write_entry("first.txt")
+    blog.write_plugin("logs_a_warning", LOGS_A_WARNING)
+    first, second = tmp_path / "first.log", tmp_path / "second.log"
+
+    blog.render("/", load_plugins=["logs_a_warning"], log_file=str(first))
+    blog.render("/", load_plugins=["logs_a_warning"], log_file=str(second))
+
+    assert first.read_text().count("warning from the test plugin") == 1
+    assert second.read_text().count("warning from the test plugin") == 1
