@@ -20,6 +20,7 @@ __author__ = 'Junji NAKANISHI <jun-g@daemonfreaks.com>'
 __version__ = '0.2.20261209'
 __url__ = 'https://github.com/daemonfreaks/pyblosxom-plugins'
 __description__ = 'Lists the most recent entries.'
+__license__ = 'MIT'
 
 import time
 

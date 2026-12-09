@@ -4,8 +4,10 @@ Serves a sitemap of the blog at ``$(base_url)/sitemap.xml``, in the
 format of the sitemap protocol, which search engines read to find the
 pages of a site.  See https://www.sitemaps.org/
 
-The sitemap lists every entry with its time of modification, in the
-order of the paths of the entries.
+The sitemap lists every entry with its date, in the order of the paths
+of the entries.  The date is the one Pyblosxom shows for the entry: the
+modification time of its file, or what a plugin like ``entrymtime``
+makes of it.
 
 To serve the sitemap at another path, set ``sitemap_url`` in
 ``config.py``.  It is the path after ``base_url`` and starts with a
@@ -21,6 +23,7 @@ __author__ = 'Junji NAKANISHI <jun-g@daemonfreaks.com>'
 __version__ = '0.2.20261209'
 __url__ = 'https://github.com/daemonfreaks/pyblosxom-plugins'
 __description__ = 'Serves a sitemap.xml of the entries.'
+__license__ = 'MIT'
 
 from urllib.parse import quote
 from xml.sax.saxutils import escape

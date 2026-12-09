@@ -156,8 +156,9 @@ The titles are put into the list as they are in the entry files, as
 Serves a sitemap of the blog at `$(base_url)/sitemap.xml`, in the
 format of the [sitemap protocol](https://www.sitemaps.org/), which
 search engines read to find the pages of a site.  The sitemap lists
-every entry with its time of modification, in the order of the paths
-of the entries.
+every entry with its date, in the order of the paths of the entries.
+The date is the one Pyblosxom shows for the entry: the modification
+time of its file, or what a plugin like `entrymtime` makes of it.
 
 The sitemap protocol wants absolute URLs, so `base_url` should be one
 (`http://...` or `https://...`) if it is set in `config.py`.
@@ -203,3 +204,7 @@ python -m venv .venv
 ```
 
 GitHub Actions runs them on Python 3.11 to 3.14 for every pull request.
+
+## License
+
+MIT.  See [LICENSE](LICENSE).

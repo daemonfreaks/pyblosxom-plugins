@@ -28,6 +28,7 @@ __author__ = "Junji NAKANISHI <jun-g@daemonfreaks.com>"
 __version__ = "0.2.20261209"
 __url__ = "https://github.com/daemonfreaks/pyblosxom-plugins"
 __description__ = "Sets the date of an entry from its metadata."
+__license__ = "MIT"
 
 import datetime
 import os
