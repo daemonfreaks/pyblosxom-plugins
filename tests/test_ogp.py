@@ -108,7 +108,9 @@ def test_first_image_of_several_on_a_line(blog):
                                  "<img src=/a.png>",
                                  '<img alt="A > B" src="/a.png" />',
                                  '<IMG\nclass="x"\nSRC="/a.png"\n>',
-                                 '<img data-src="/lazy.png" src="/a.png">'])
+                                 '<img data-src="/lazy.png" src="/a.png">',
+                                 # the first of two counts, as in a browser
+                                 '<img src="/a.png" src="/b.png">'])
 def test_ways_to_write_the_image(blog, img):
     og = entry_tags(blog, "<p>Text</p>\n<p>%s</p>" % img)
 
@@ -140,6 +142,17 @@ def test_entry_without_an_image_gets_the_image_of_the_blog(blog):
     assert og["og:image"] == "http://example.com/blog.png"
 
 
+@pytest.mark.parametrize("value, url", [
+    ("/img/site.png", "http://example.com/img/site.png"),
+    ("img/site.png", "http://example.com/blog/img/site.png"),
+    ("//cdn.example/site.png", "http://cdn.example/site.png"),
+])
+def test_image_of_the_blog_is_made_absolute(blog, value, url):
+    og = entry_tags(blog, "<p>Hello</p>", blog_image_url=value)
+
+    assert og["og:image"] == url
+
+
 def test_listing_page_gets_the_image_of_the_blog(blog):
     blog.write_entry("first.txt", body='<p><img src="/a.png"></p>')
     blog.write_entry("second.txt")
@@ -154,6 +167,7 @@ def test_no_image_at_all_gives_no_image_tag(blog):
     # it used to point at a file in a repository that is archived
     og = entry_tags(blog, "<p>Hello</p>")
 
+    assert og["og:type"] == "article"
     assert "og:image" not in og
 
 
@@ -176,6 +190,12 @@ def test_an_img_without_src_is_skipped(blog):
      "<style>p { color: red }</style><p>After</p>", "Before After"),
     ('<p><img src="/a.png" alt="A picture"></p><p>Text</p>', "Text"),
     ("<p>Line<br>break</p>", "Line break"),
+    # markup inside a word is not a break
+    ("<p>foo<em>bar</em>baz, <a href='/x'>link</a>ed, H<sub>2</sub>O</p>",
+     "foobarbaz, linked, H2O"),
+    ("<h2>Heading</h2><ul><li>one</li><li>two</li></ul>"
+     "<table><tr><td>a</td><td>b</td></tr></table>",
+     "Heading one two a b"),
 ])
 def test_description_is_the_text_of_the_body(blog, body, description):
     og = entry_tags(blog, body)
@@ -187,6 +207,14 @@ def test_description_is_cut_at_200_characters(blog):
     og = entry_tags(blog, "<p>%s</p>" % ("x" * 300))
 
     assert og["og:description"] == "x" * 200 + "…"
+
+
+def test_description_is_not_cut_between_a_letter_and_its_accent(blog):
+    # "e" followed by a combining acute accent
+    og = entry_tags(blog, "<p>cafe\u0301 au lait</p>",
+                    ogp_description_length=4)
+
+    assert og["og:description"] == "cafe\u0301\u2026"
 
 
 def test_description_of_200_characters_is_not_cut(blog):
@@ -212,6 +240,7 @@ def test_bad_ogp_description_length_falls_back_to_200(blog, value):
 def test_entry_without_text_has_no_description(blog):
     og = entry_tags(blog, '<p><img src="/a.png"></p>')
 
+    assert og["og:type"] == "article"
     assert "og:description" not in og
 
 
@@ -301,3 +330,34 @@ def test_verify_installation(blog):
     import ogp
 
     assert ogp.verify_installation(None)
+
+
+# Entries can come from other plugins, with fields that are missing or
+# are not text.
+
+ODD_ENTRY = '''
+from Pyblosxom.entries.base import EntryBase
+
+
+def cb_filelist(args):
+    request = args["request"]
+    request.get_data()["bl_type"] = "file"
+    entry = EntryBase(request)
+    entry["file_path"] = "odd"
+    entry["title"] = %r
+    entry.set_data(%r)
+    return [entry]
+'''
+
+
+@pytest.mark.parametrize("title, body", [(None, None), (123, ""),
+                                         ("", "<p>Text</p>")])
+def test_entry_with_odd_title_and_body(blog, title, body):
+    blog.write_entry("first.txt")
+    blog.write_plugin("odd_entry", ODD_ENTRY % (title, body))
+
+    result = blog.render("/", load_plugins=["odd_entry", "ogp"])
+
+    og = dict(META.findall(result.body))
+    assert og["og:type"] == "article"
+    assert og["og:url"] == "http://example.com/blog/odd.html"
