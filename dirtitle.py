@@ -2,27 +2,77 @@
 """
 If Pyblosxom is rendering some entries, then this populates the
 ``entry_title`` variable for the header template.
+
+On the page of a category or of a date, ``entry_title`` is the path of
+the page: ``cat/sub`` for ``/cat/sub/``, ``2020/09`` for ``/2020/09``.
+The front page and the pages of single entries are left alone, so this
+plugin goes well with ``Pyblosxom.plugins.entrytitle``, which sets the
+variable on the page of an entry.  Load ``dirtitle`` after it.
+
+To use, add the variable to the head template, as it is::
+
+    <title>$(blog_title)$(entry_title)</title>
+
+The path is escaped for HTML, so the template must not escape it again.
+
+The value is ``:: `` followed by the path.  To change that, set
+``entry_title_template`` in ``config.py``; ``entrytitle`` uses the same
+setting::
+
+    py["entry_title_template"] = ":: %(title)s"
 """
 
-__author__ = 'Junji NAKANISHI <jun-g@daemonfrekas.com>'
-__version__ = '0.1.20200527'
+__author__ = 'Junji NAKANISHI <jun-g@daemonfreaks.com>'
+__version__ = '0.2.20261209'
 __url__ = 'https://github.com/daemonfreaks/pyblosxom-plugins/'
 __description__ = 'Puts entries title in page title.'
 __license__ = 'MIT'
 
+import html
+import posixpath
+
+_DEFAULT_TEMPLATE = ':: %(title)s'
+
 
 def verify_installation(request):
+    config = request.get_configuration()
+    tmpl = config.get('entry_title_template', _DEFAULT_TEMPLATE)
+    try:
+        if not isinstance(tmpl, str):
+            raise TypeError('not a string')
+        tmpl % {'title': 'path'}
+    except (TypeError, ValueError, KeyError) as e:
+        print('entry_title_template must be a string with %%(title)s in '
+              'it, like %r, but it is %r (%s: %s).'
+              % (_DEFAULT_TEMPLATE, tmpl, type(e).__name__, e))
+        return False
     return True
+
+
+def _path(pi_bl):
+    """
+    Returns the path of a listing page for the title: without the
+    slashes around it and without a last part that is ``index`` or
+    ``index.<flavour>``, so that ``/cat``, ``/cat/`` and
+    ``/cat/index.html`` are all ``cat``.
+    """
+    parts = [part for part in pi_bl.split('/') if part]
+    if parts and posixpath.splitext(parts[-1])[0] == 'index':
+        parts.pop()
+    return '/'.join(parts)
 
 
 def cb_head(args):
     entry = args['entry']
     req = args['request']
     data = req.get_data()
-    entry_list = data.get('entry_list', [])
-    if len(entry_list) > 1:
+    # a page that lists entries, however many; not the page of one
+    # entry and not a page that was not found
+    if data.get('bl_type') == 'dir' and data.get('entry_list'):
         config = req.get_configuration()
-        tmpl = config.get('entry_title_template', ':: %(title)s')
-        path = data['pi_bl'].lstrip('/')
+        tmpl = config.get('entry_title_template', _DEFAULT_TEMPLATE)
+        # the path comes from the request, and the template prints the
+        # variable as it is
+        path = html.escape(_path(data.get('pi_bl') or ''))
         entry['entry_title'] = (path and tmpl % {'title': path})
     return args
