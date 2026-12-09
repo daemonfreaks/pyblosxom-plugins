@@ -38,6 +38,16 @@ def test_the_metadata_can_follow_other_metadata(blog):
     assert date_of(result) == "2020-01-02"
 
 
+def test_entry_that_ends_with_the_metadata(blog):
+    blog.write_entry_bytes("first.txt",
+                           b"First post\n#entrymtime 2020-01-02 03:04:05",
+                           mtime=FILE_MTIME)
+
+    result = blog.render("/first.html", load_plugins=["entrymtime"])
+
+    assert date_of(result) == "2020-01-02"
+
+
 def test_a_line_in_the_body_is_not_metadata(blog):
     blog.write_entry("first.txt", mtime=FILE_MTIME,
                      body="<p>Hello</p>\n#entrymtime 2020-01-02\n<p>Bye</p>")
