@@ -1,4 +1,3 @@
-# coding: utf-8
 """
 Serves a sitemap of the blog at ``$(base_url)/sitemap.xml``, in the
 format of the sitemap protocol, which search engines read to find the
@@ -28,7 +27,7 @@ __license__ = 'MIT'
 from urllib.parse import quote
 from xml.sax.saxutils import escape
 
-from Pyblosxom import tools, entries
+from Pyblosxom import entries, tools
 
 _DEFAULT_URL = '/sitemap.xml'
 

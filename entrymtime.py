@@ -1,4 +1,3 @@
-# coding: utf-8
 """
 Sets the date of an entry from a line in its metadata, instead of the
 modification time of its file.  The date stays the same when the file

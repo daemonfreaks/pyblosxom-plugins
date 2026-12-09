@@ -1,4 +1,3 @@
-# coding: utf-8
 """
 Puts a list of links to the most recent entries into the ``recent``
 variable, as a ``<ul id="recententries">``.  To use, put ``$(recent)``
@@ -24,8 +23,7 @@ __license__ = 'MIT'
 
 import time
 
-from Pyblosxom import tools, entries
-
+from Pyblosxom import entries, tools
 
 _DEFAULT_NUM_ENTRIES = 10
 

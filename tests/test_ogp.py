@@ -186,15 +186,15 @@ def test_an_img_without_src_is_skipped(blog):
     ('<div class="document">\n<p>Hello there</p>\n</div>', "Hello there"),
     ("<p>Hello\nthere</p>\n<p>More</p>", "Hello there More"),
     ("<p>A &amp; B &lt;tag&gt; caf&eacute;</p>", "A & B <tag> café"),
-    ("<p>Before</p><script>var x = 1;</script>"
-     "<style>p { color: red }</style><p>After</p>", "Before After"),
+    (("<p>Before</p><script>var x = 1;</script>"
+      "<style>p { color: red }</style><p>After</p>"), "Before After"),
     ('<p><img src="/a.png" alt="A picture"></p><p>Text</p>', "Text"),
     ("<p>Line<br>break</p>", "Line break"),
     # markup inside a word is not a break
     ("<p>foo<em>bar</em>baz, <a href='/x'>link</a>ed, H<sub>2</sub>O</p>",
      "foobarbaz, linked, H2O"),
-    ("<h2>Heading</h2><ul><li>one</li><li>two</li></ul>"
-     "<table><tr><td>a</td><td>b</td></tr></table>",
+    (("<h2>Heading</h2><ul><li>one</li><li>two</li></ul>"
+      "<table><tr><td>a</td><td>b</td></tr></table>"),
      "Heading one two a b"),
 ])
 def test_description_is_the_text_of_the_body(blog, body, description):

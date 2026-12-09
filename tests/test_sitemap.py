@@ -68,8 +68,8 @@ def test_non_ascii_names_are_percent_encoded_as_utf8(blog):
 
     result = blog.render("/sitemap.xml", load_plugins=["sitemap"])
 
-    assert locs(result) == ["http://example.com/blog/"
-                            "%E6%97%A5%E8%A8%98/%E4%BB%8A%E6%97%A5.html"]
+    assert locs(result) == [("http://example.com/blog/"
+                             "%E6%97%A5%E8%A8%98/%E4%BB%8A%E6%97%A5.html")]
 
 
 def test_name_that_blog_encoding_cannot_encode(blog):

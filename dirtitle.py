@@ -1,4 +1,3 @@
-# coding: utf-8
 """
 Puts the path of a category or date page into the ``entry_title``
 variable, for the ``<title>`` of the page.

@@ -12,7 +12,6 @@ import sys
 import time
 
 import pytest
-
 from Pyblosxom import plugin_utils, tools
 from Pyblosxom.pyblosxom import Pyblosxom
 
@@ -100,7 +99,7 @@ class Blog:
         """
         path = os.path.join(self.datadir, filename)
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        lines = [title] + list(metadata) + [body]
+        lines = [title, *metadata, body]
         with open(path, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
         if mtime is not None:
