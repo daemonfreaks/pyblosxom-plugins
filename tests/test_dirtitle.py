@@ -95,6 +95,17 @@ def test_category_with_one_entry_and_entrytitle(blog):
     assert title_of(result) == "Test blog :: solo"
 
 
+def test_category_with_one_entry_when_entrytitle_is_loaded_last(blog):
+    # the plugin that is loaded last sets the title; the docstring says
+    # to load dirtitle after entrytitle
+    blog.write_entry("solo/only.txt", title="Only post")
+
+    result = blog.render("/solo", load_plugins=[
+        "dirtitle", "Pyblosxom.plugins.entrytitle"])
+
+    assert title_of(result) == "Test blog :: Only post"
+
+
 def test_entry_page_keeps_the_title_from_entrytitle(blog):
     blog.write_entry("solo/only.txt", title="Only post")
 
@@ -147,6 +158,28 @@ def test_entry_title_template(blog):
     assert title_of(result) == "Test blog  - cat -"
 
 
+@pytest.mark.parametrize("value", ["%(tilte)s", "%(title)", "%d", 5, None,
+                                   "100% %(title)s"])
+def test_bad_template_falls_back_to_the_default(blog, value):
+    # one wrong setting must not break every listing page
+    write_entries(blog)
+
+    result = blog.render("/cat", load_plugins=["dirtitle"],
+                         entry_title_template=value)
+
+    assert result.status == "200 OK"
+    assert title_of(result) == "Test blog :: cat"
+
+
+def test_percent_in_the_path_is_not_a_format(blog):
+    blog.write_entry("100%s/first.txt")
+    blog.write_entry("100%s/second.txt")
+
+    result = blog.render("/100%s", load_plugins=["dirtitle"])
+
+    assert title_of(result) == "Test blog :: 100%s"
+
+
 class FakeRequest:
     def __init__(self, config):
         self._config = config
@@ -170,7 +203,12 @@ def test_verify_installation(blog):
         FakeRequest({"entry_title_template": "%(title)s - "}))
 
 
-@pytest.mark.parametrize("value", ["%(tilte)s", "%(title)", 5, "100% %(title)s"])
+@pytest.mark.parametrize("value", ["%(tilte)s", "%(title)", 5,
+                                   "100% %(title)s",
+                                   # nothing of the path would be shown
+                                   "fixed", "100%%", "",
+                                   # %s shows the whole mapping
+                                   "%s", "a/path"])
 def test_verify_installation_reports_a_bad_template(blog, value, capsys):
     dirtitle = load_dirtitle(blog)
 
@@ -185,3 +223,29 @@ def test_author_address(blog):
     dirtitle = load_dirtitle(blog)
 
     assert "daemonfreaks.com" in dirtitle.__author__
+
+
+# Another plugin can answer pathinfo and leave something else in pi_bl.
+
+SETS_PI_BL = """
+from Pyblosxom.blosxom import blosxom_process_path_info
+
+
+def cb_pathinfo(args):
+    blosxom_process_path_info(args)
+    args["request"].get_data()["pi_bl"] = %r
+    return args
+"""
+
+
+@pytest.mark.parametrize("pi_bl, title", [(2020, "Test blog :: 2020"),
+                                          (None, "Test blog "),
+                                          ("x<y", "Test blog :: x&lt;y")])
+def test_pi_bl_set_by_another_plugin(blog, pi_bl, title):
+    write_entries(blog)
+    blog.write_plugin("sets_pi_bl", SETS_PI_BL % (pi_bl,))
+
+    result = blog.render("/cat", load_plugins=["sets_pi_bl", "dirtitle"])
+
+    assert result.status == "200 OK"
+    assert title_of(result) == title
