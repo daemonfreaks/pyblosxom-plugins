@@ -6,9 +6,10 @@
 # new ruff can have new findings; the lint job of its pull request
 # shows them.
 #
-# The plugins themselves have no dependencies to update.  The Pyblosxom
-# that the tests run against is pinned to a tag in
-# requirements-test.txt and is moved by hand.
+# Nothing else is covered.  In requirements-test.txt, pytest,
+# pytest-cov and python-dateutil have no version to move, and the
+# Pyblosxom that the tests run against is pinned to a tag that is moved
+# by hand, to the release the plugins are meant for.
 #
 # Dependabot reads this file from the default branch only.
 version: 2
@@ -25,3 +26,6 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Only ruff; see above.
+    allow:
+      - dependency-name: "ruff"
