@@ -8,6 +8,7 @@ import io
 import locale
 import os
 import sys
+import time
 
 import pytest
 
@@ -81,6 +82,19 @@ class Blog:
         lines = [title] + list(metadata) + [body]
         with open(path, "w", encoding="utf-8") as f:
             f.write("\n".join(lines) + "\n")
+        if mtime is not None:
+            os.utime(path, (mtime, mtime))
+        return path
+
+    def write_entry_bytes(self, filename, data, mtime=None):
+        """
+        Writes an entry file from bytes, for files that are not valid
+        text in the encoding of the blog.
+        """
+        path = os.path.join(self.datadir, filename)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(data)
         if mtime is not None:
             os.utime(path, (mtime, mtime))
         return path
@@ -159,3 +173,19 @@ def blog(tmp_path, monkeypatch):
     saved_locale = locale.setlocale(locale.LC_ALL)
     yield Blog(str(tmp_path), monkeypatch)
     locale.setlocale(locale.LC_ALL, saved_locale)
+
+
+@pytest.fixture
+def set_timezone(monkeypatch):
+    """
+    Returns a function that sets the local time zone of the process,
+    for example ``set_timezone("Asia/Tokyo")``.  The time zone is put
+    back after the test.
+    """
+    def set_timezone(name):
+        monkeypatch.setenv("TZ", name)
+        time.tzset()
+
+    yield set_timezone
+    monkeypatch.undo()
+    time.tzset()
