@@ -19,8 +19,9 @@ Settings in ``config.py``, all of them optional:
     ``base_url``.
 
 ``ogp_description_length``
-    The description of an entry is cut after this many characters.
-    The default is 200.
+    The description of an entry is cut after this many characters,
+    and an ellipsis is added.  The default is 200.  A value that is not
+    a whole number above zero is ignored, and the default is used.
 
 ``ogp_fb_app_id``, ``ogp_fb_admins``
     The values of ``fb:app_id`` and ``fb:admins``.

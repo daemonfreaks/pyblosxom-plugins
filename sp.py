@@ -5,7 +5,8 @@ smartphones) and stay in it.  The blog needs an ``sp``
 flavour (``sp.flav``) next to its default one.
 
 - ``?flav=sp`` shows the page in the ``sp`` flavour, as Pyblosxom does
-  for any flavour, and sets the cookie ``mode=sp``.
+  for any flavour, and sets the cookie ``mode=sp``.  The cookie lasts
+  until the browser is closed.
 - With that cookie, pages are shown in the ``sp`` flavour.  This
   applies to requests that would get the default flavour of the blog
   (``default_flavour``, ``html`` if it is not set).  A request that
@@ -13,6 +14,11 @@ flavour (``sp.flav``) next to its default one.
   that flavour.
 - ``?flav=html`` shows the page in the ``html`` flavour and removes the
   cookie.
+- A flavour in the path counts more than ``flav``, as always in
+  Pyblosxom: ``/index.rss?flav=sp`` is shown in the ``rss`` flavour,
+  and ``/entry.html?flav=sp`` in the ``html`` flavour.  The cookie is
+  set all the same, so the pages after it are shown in the ``sp``
+  flavour.
 
 The plugin does not look at the user agent.  Link to ``?flav=sp`` and
 ``?flav=html`` from the templates, or set the cookie some other way.

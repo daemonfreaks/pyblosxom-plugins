@@ -14,7 +14,8 @@ lines that start with ``#`` right after the title::
 If there are several such lines, the last one counts.
 
 A date without a time zone is in the local time of the server.  A date
-with one, like ``2020-01-02T03:04:05+09:00``, is that moment.
+with one, like ``2020-01-02T03:04:05+09:00``, is that moment; Pyblosxom
+shows it in the local time of the server.
 
 With ``python-dateutil`` installed, the date can be in any format that
 ``dateutil.parser`` reads.  Without it, the date has to be in ISO 8601

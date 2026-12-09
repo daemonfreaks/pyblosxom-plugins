@@ -21,7 +21,10 @@ file-based blog system.
   [python-dateutil](https://pypi.org/project/python-dateutil/)
   installed.  It works without it.
 
-The plugins do not work with Pyblosxom 1.5 and Python 2.
+- `ogp`, `recent` and `sitemap` link to the page of an entry as
+  `<path of the entry>.html`, so the blog needs an `html` flavour.
+
+Neither Pyblosxom 1.5 nor Python 2 is supported.
 
 ## Installation
 
@@ -41,8 +44,8 @@ The plugins do not work with Pyblosxom 1.5 and Python 2.
    ```
 
 3. Check the settings.  `dirtitle`, `recent` and `sitemap` report
-   settings they cannot use, and `entrymtime` says whether
-   python-dateutil is installed.
+   settings they cannot use, and `entrymtime` says so if
+   python-dateutil is missing.  `ogp` and `sp` check nothing.
 
    ```sh
    pyblosxom-cmd test --config /path/to/the/directory/of/config.py
@@ -57,8 +60,9 @@ page.
 
 Sets the `entry_title` variable on the page of a category or of a date
 to the path of the page: `cat/sub` for `/cat/sub/`, `2020/09` for
-`/2020/09`.  The front page and the pages of single entries are left
-alone.
+`/2020/09`.  A date after a category is not part of the path:
+`/cat/2020/09` gives `cat`.  The front page, the pages of single
+entries and pages without entries are left alone.
 
 Put the variable in the head template, as it is.  The path is escaped
 for HTML, so the template must not escape it again.
@@ -76,7 +80,7 @@ py["load_plugins"] = ["Pyblosxom.plugins.entrytitle", "dirtitle"]
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `entry_title_template` | `":: %(title)s"` | What goes into `entry_title`; `%(title)s` is the path. `entrytitle` uses the same setting. A template that cannot be filled in is ignored, and the default is used. |
+| `entry_title_template` | `":: %(title)s"` | What goes into `entry_title`; `%(title)s` is the path. `entrytitle` uses the same setting. `dirtitle` ignores a template that cannot be filled in and uses the default; `entrytitle` does not. |
 
 ### entrymtime
 
@@ -95,7 +99,8 @@ The title of the entry
 
 - If there are several such lines, the last one counts.
 - A date without a time zone is in the local time of the server.  A
-  date with one, like `2020-01-02T03:04:05+09:00`, is that moment.
+  date with one, like `2020-01-02T03:04:05+09:00`, is that moment;
+  Pyblosxom shows it in the local time of the server.
 - With python-dateutil installed, the date can be in any format that
   `dateutil.parser` reads.  Without it, the date has to be in ISO 8601
   format, as in the examples above.
@@ -129,7 +134,7 @@ All settings are optional.
 | Setting | Default | Meaning |
 |---|---|---|
 | `blog_image_url` | none | The image for pages that have no image of their own. Without it such pages get no `og:image`. A relative URL is relative to `base_url`. |
-| `ogp_description_length` | `200` | The description of an entry is cut after this many characters. |
+| `ogp_description_length` | `200` | The description of an entry is cut after this many characters, and an ellipsis is added. A value that is not a whole number above zero is ignored, and the default is used. |
 | `ogp_fb_app_id` | none | The value of `fb:app_id`. |
 | `ogp_fb_admins` | none | The value of `fb:admins`. |
 | `ogp_fb_author_url` | none | The value of `article:author` on the pages of entries. |
@@ -174,7 +179,8 @@ smartphones) and stay in it.  The blog needs an `sp` flavour
 (`sp.flav`) next to its default one.
 
 - `?flav=sp` shows the page in the `sp` flavour, as Pyblosxom does for
-  any flavour, and sets the cookie `mode=sp`.
+  any flavour, and sets the cookie `mode=sp`.  The cookie lasts until
+  the browser is closed.
 - With that cookie, pages are shown in the `sp` flavour.  This applies
   to requests that would get the default flavour of the blog
   (`default_flavour`, `html` if it is not set).  A request that asks
@@ -182,6 +188,10 @@ smartphones) and stay in it.  The blog needs an `sp` flavour
   flavour.
 - `?flav=html` shows the page in the `html` flavour and removes the
   cookie.
+- A flavour in the path counts more than `flav`, as always in
+  Pyblosxom: `/index.rss?flav=sp` is shown in the `rss` flavour, and
+  `/entry.html?flav=sp` in the `html` flavour.  The cookie is set all
+  the same, so the pages after it are shown in the `sp` flavour.
 
 The plugin does not look at the user agent.  Link to `?flav=sp` and
 `?flav=html` from the templates, or set the cookie some other way.
