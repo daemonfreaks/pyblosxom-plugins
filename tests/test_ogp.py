@@ -203,6 +203,22 @@ def test_an_img_that_is_not_http_is_skipped(blog, src):
     assert og["og:image"] == "http://example.com/b.png"
 
 
+@pytest.mark.parametrize("src", ["//[bad", "http://[::1/a.png",
+                                 "http://a]/a.png"])
+def test_an_img_with_a_src_that_is_no_url_is_skipped(blog, src):
+    # urllib raises ValueError for these, which used to end the page
+    og = entry_tags(blog, '<p><img src="%s"> <img src="/b.png"></p>' % src)
+
+    assert og["og:image"] == "http://example.com/b.png"
+
+
+def test_image_of_the_blog_that_is_no_url_gives_no_image_tag(blog):
+    og = entry_tags(blog, "<p>Hello</p>", blog_image_url="//[bad")
+
+    assert og["og:type"] == "article"
+    assert "og:image" not in og
+
+
 DATA_IMAGE = '<p><img src="data:image/png;base64,iVBORw0KGgo="></p>'
 
 
