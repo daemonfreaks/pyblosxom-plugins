@@ -112,16 +112,21 @@ def _extract(markup):
 def _image_url(base, url):
     """
     Returns ``url`` as an absolute URL, relative to ``base``, or None
-    if it is empty or is not one that a site that reads the tags can
-    fetch (``data:``, ``javascript:`` and so on).
+    if it is empty, is not a URL at all, or is not one that a site that
+    reads the tags can fetch (``data:``, ``javascript:`` and so on).
     """
     url = str(url).strip(_HTML_SPACE)
     if not url:
         return None
-    url = parse.urljoin(base, url)
+    try:
+        url = parse.urljoin(base, url)
+        scheme = parse.urlsplit(url).scheme
+    except ValueError:
+        # such as a "[" in the host that is not an IPv6 address
+        return None
     # no scheme at all: base_url is not absolute, and that is not for
     # this plugin to mend
-    if parse.urlsplit(url).scheme not in ('http', 'https', ''):
+    if scheme not in ('http', 'https', ''):
         return None
     return url
 
