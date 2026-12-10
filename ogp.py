@@ -120,13 +120,18 @@ def _image_url(base, url):
         return None
     try:
         url = parse.urljoin(base, url)
-        scheme = parse.urlsplit(url).scheme
+        parts = parse.urlsplit(url)
+        # reading the port is what checks it
+        host, _port = parts.hostname, parts.port
     except ValueError:
-        # such as a "[" in the host that is not an IPv6 address
+        # such as a "[" in the host that is not an IPv6 address, or a
+        # port that is not a number
         return None
     # no scheme at all: base_url is not absolute, and that is not for
     # this plugin to mend
-    if scheme not in ('http', 'https', ''):
+    if not parts.scheme:
+        return url
+    if parts.scheme not in ('http', 'https') or not host:
         return None
     return url
 
