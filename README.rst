@@ -145,7 +145,8 @@ Put the variable inside ``<head>`` in the head template:
    </head>
 
 The page of an entry is an ``article``: its title, its URL, the start
-of its text as the description, and its first image.  Every other page
+of its text as the description, and its first image that has an
+``http`` or ``https`` URL (not, say, a ``data:`` one).  Every other page
 is a ``blog`` with the title, the URL and the description of the blog
 (``blog_title``, ``base_url``, ``blog_description``).
 
@@ -154,7 +155,7 @@ Settings, all of them optional:
 ``blog_image_url``
     The image for pages that have no image of their own.  Without it
     such pages get no ``og:image``.  A relative URL is relative to
-    ``base_url``.
+    ``base_url``.  A URL that is not ``http`` or ``https`` is ignored.
 
 ``ogp_description_length``
     The description of an entry is cut after this many characters, and

@@ -6,7 +6,8 @@ these tags.  See https://ogp.me/
 To use, put ``$(ogp_tag)`` inside ``<head>`` in the head template.
 
 The page of an entry is an ``article``: its title, its URL, the start
-of its text as the description, and its first image.  Every other page
+of its text as the description, and its first image that has an
+``http`` or ``https`` URL (not, say, a ``data:`` one).  Every other page
 is a ``blog`` with the title, the URL and the description of the blog
 (``blog_title``, ``base_url``, ``blog_description``).
 
@@ -15,7 +16,7 @@ Settings in ``config.py``, all of them optional:
 ``blog_image_url``
     The image for pages that have no image of their own.  Without it
     such pages get no ``og:image``.  A relative URL is relative to
-    ``base_url``.
+    ``base_url``.  A URL that is not ``http`` or ``https`` is ignored.
 
 ``ogp_description_length``
     The description of an entry is cut after this many characters,
@@ -31,7 +32,7 @@ Settings in ``config.py``, all of them optional:
 
 __author__ = 'Junji NAKANISHI'
 __email__ = 'jun-g at daemonfreaks.com'
-__version__ = '0.1.20261209'
+__version__ = '0.1.20261210'
 __url__ = 'https://github.com/daemonfreaks/pyblosxom-plugins'
 __description__ = 'Adds Open Graph protocol tags to the pages.'
 __license__ = 'MIT'
@@ -51,6 +52,8 @@ _INLINE = frozenset(
     'mark nobr q rp rt ruby s samp small span strike strong sub sup time tt '
     'u var wbr'.split())
 _DEFAULT_DESCRIPTION_LENGTH = 200
+# What HTML takes off the ends of a URL in an attribute.
+_HTML_SPACE = ' \t\n\f\r'
 
 
 def verify_installation(request):
@@ -60,23 +63,24 @@ def verify_installation(request):
 class _Extract(HTMLParser):
     """
     Collects the text of a piece of HTML, without what is in script and
-    style elements, and the src of its first img that has one.
+    style elements, and the src of every img that has one.
     """
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.text = []
-        self.image = None
+        self.images = []
         self._skipping = 0
 
     def handle_starttag(self, tag, attrs):
         if tag in ('script', 'style'):
             self._skipping += 1
-        elif tag == 'img' and self.image is None:
+        elif tag == 'img':
             # the first src counts if there are several, as in a browser
             for name, value in attrs:
                 if name == 'src':
-                    self.image = value or None
+                    if value:
+                        self.images.append(value)
                     break
         if tag not in _INLINE:
             self.text.append(' ')
@@ -95,14 +99,31 @@ class _Extract(HTMLParser):
 def _extract(markup):
     """
     Returns the text of the HTML ``markup``, with every run of white
-    space as one space, and the src of its first image (or None).
+    space as one space, and the list of the src of its images.
     ``markup`` that is not a string (an entry from another plugin may
     have no body) is read as its string, None as nothing.
     """
     extract = _Extract()
     extract.feed('' if markup is None else str(markup))
     extract.close()
-    return ' '.join(''.join(extract.text).split()), extract.image
+    return ' '.join(''.join(extract.text).split()), extract.images
+
+
+def _image_url(base, url):
+    """
+    Returns ``url`` as an absolute URL, relative to ``base``, or None
+    if it is empty or is not one that a site that reads the tags can
+    fetch (``data:``, ``javascript:`` and so on).
+    """
+    url = str(url).strip(_HTML_SPACE)
+    if not url:
+        return None
+    url = parse.urljoin(base, url)
+    # no scheme at all: base_url is not absolute, and that is not for
+    # this plugin to mend
+    if parse.urlsplit(url).scheme not in ('http', 'https', ''):
+        return None
+    return url
 
 
 def _description_length(config):
@@ -143,7 +164,7 @@ def cb_prepare(args):
         entry = entries[0]
         url = '%s/%s.html' % (base_url,
                               tools.quote_url_path(entry['file_path']))
-        text, image = _extract(entry.get('body'))
+        text, images = _extract(entry.get('body'))
         elems['og:type'] = 'article'
         # the title is markup, as the body is
         elems['og:title'] = _extract(entry.get('title'))[0]
@@ -152,9 +173,9 @@ def cb_prepare(args):
             elems['article:author'] = config.get('ogp_fb_author_url')
         if text:
             elems['og:description'] = _cut(text, _description_length(config))
-        if image:
-            # a relative src is relative to the page of the entry
-            image = parse.urljoin(url, image)
+        # a relative src is relative to the page of the entry
+        image = next(filter(None, (_image_url(url, src) for src in images)),
+                     None)
     else:
         elems['og:type'] = 'blog'
         elems['og:title'] = blog_title
@@ -167,7 +188,7 @@ def cb_prepare(args):
 
     if not image and config.get('blog_image_url'):
         # a relative URL is relative to the front page of the blog
-        image = parse.urljoin(base_url + '/', str(config['blog_image_url']))
+        image = _image_url(base_url + '/', config['blog_image_url'])
     if image:
         elems['og:image'] = image
 
