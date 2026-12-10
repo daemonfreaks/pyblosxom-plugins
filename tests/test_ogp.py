@@ -177,6 +177,68 @@ def test_an_img_without_src_is_skipped(blog):
     assert og["og:image"] == "http://example.com/b.png"
 
 
+@pytest.mark.parametrize("src", ["", "   ", " \t\n\f\r"])
+def test_an_img_with_an_empty_src_is_skipped(blog, src):
+    # it used to give the URL of the entry itself as the image
+    og = entry_tags(blog, '<p><img src="%s"> <img src="/b.png"></p>' % src)
+
+    assert og["og:image"] == "http://example.com/b.png"
+
+
+def test_white_space_around_the_src_is_dropped(blog):
+    og = entry_tags(blog, '<p><img src=" \n/a.png\t "></p>')
+
+    assert og["og:image"] == "http://example.com/a.png"
+
+
+@pytest.mark.parametrize("src", ["data:image/png;base64,iVBORw0KGgo=",
+                                 "DATA:image/png;base64,iVBORw0KGgo=",
+                                 "javascript:alert(1)",
+                                 "file:///tmp/a.png",
+                                 "blob:http://example.com/1234"])
+def test_an_img_that_is_not_http_is_skipped(blog, src):
+    # a site that reads the tags can only fetch http and https
+    og = entry_tags(blog, '<p><img src="%s"> <img src="/b.png"></p>' % src)
+
+    assert og["og:image"] == "http://example.com/b.png"
+
+
+DATA_IMAGE = '<p><img src="data:image/png;base64,iVBORw0KGgo="></p>'
+
+
+def test_entry_with_only_a_data_image_gets_the_image_of_the_blog(blog):
+    og = entry_tags(blog, DATA_IMAGE, blog_image_url="/img/site.png")
+
+    assert og["og:image"] == "http://example.com/img/site.png"
+
+
+def test_entry_with_only_a_data_image_and_no_image_of_the_blog(blog):
+    og = entry_tags(blog, DATA_IMAGE)
+
+    assert "og:image" not in og
+
+
+@pytest.mark.parametrize("value", ["data:image/png;base64,iVBORw0KGgo=",
+                                   "   "])
+def test_image_of_the_blog_that_is_not_http_gives_no_image_tag(blog, value):
+    og = entry_tags(blog, "<p>Hello</p>", blog_image_url=value)
+
+    assert "og:image" not in og
+
+
+def test_white_space_around_the_image_of_the_blog_is_dropped(blog):
+    og = entry_tags(blog, "<p>Hello</p>", blog_image_url=" /img/site.png ")
+
+    assert og["og:image"] == "http://example.com/img/site.png"
+
+
+def test_an_img_inside_a_script_is_not_an_image(blog):
+    og = entry_tags(blog, ("<script>var x = '<img src=\"/bad.png\">';</script>"
+                           '<p><img src="/good.png"></p>'))
+
+    assert og["og:image"] == "http://example.com/good.png"
+
+
 # issue 42: the description
 
 
