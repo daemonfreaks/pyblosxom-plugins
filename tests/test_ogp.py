@@ -212,6 +212,32 @@ def test_an_img_with_a_src_that_is_no_url_is_skipped(blog, src):
     assert og["og:image"] == "http://example.com/b.png"
 
 
+@pytest.mark.parametrize("src", ["https://cdn.example:bad/a.png",
+                                 "https://cdn.example:99999/a.png",
+                                 "https:///a.png",
+                                 "https://:80/a.png"])
+def test_an_img_with_a_bad_host_or_port_is_skipped(blog, src):
+    # urllib takes these apart without an error
+    og = entry_tags(blog, '<p><img src="%s"> <img src="/b.png"></p>' % src)
+
+    assert og["og:image"] == "http://example.com/b.png"
+
+
+def test_an_img_with_a_port_is_taken(blog):
+    og = entry_tags(blog, '<p><img src="https://cdn.example:8443/a.png"></p>')
+
+    assert og["og:image"] == "https://cdn.example:8443/a.png"
+
+
+def test_base_url_that_is_not_absolute_still_gives_an_image(blog):
+    # the URL has no scheme then; that is the fault of base_url, and
+    # the image is not dropped for it
+    og = entry_tags(blog, '<p><img src="/a.png"></p>', base_url="/blog")
+
+    assert og["og:url"] == "/blog/first.html"
+    assert og["og:image"] == "/a.png"
+
+
 def test_image_of_the_blog_that_is_no_url_gives_no_image_tag(blog):
     og = entry_tags(blog, "<p>Hello</p>", blog_image_url="//[bad")
 
