@@ -21,12 +21,38 @@ from Pyblosxom.plugins import comments
 # what those do to accept them.
 
 
+def _comment_dir(config):
+    """
+    Returns the directory of the comments: the setting, or the default
+    of Pyblosxom.plugins.comments.
+    """
+    if 'comment_dir' in config:
+        return config['comment_dir']
+    return os.path.join(config['datadir'], 'comments')
+
+
+def verify_installation(request):
+    config = request.get_configuration()
+    good = True
+    comment_dir = _comment_dir(config)
+    if not os.path.isdir(comment_dir):
+        print('comment_dir must be the directory of the stored comments, '
+              'but it is %s, which is not a directory.  No comments will '
+              'be shown.' % comment_dir)
+        good = False
+    if 'Pyblosxom.plugins.comments' in (config.get('load_plugins') or ()):
+        print('Pyblosxom.plugins.comments is in load_plugins too.  Load '
+              'one of the two, not both: with both, every comment is '
+              'shown twice and new comments are accepted.')
+        good = False
+    return good
+
+
 def cb_start(args):
     # the defaults of Pyblosxom.plugins.comments; read_comments needs
     # both settings
     config = args['request'].get_configuration()
-    if 'comment_dir' not in config:
-        config['comment_dir'] = os.path.join(config['datadir'], 'comments')
+    config['comment_dir'] = _comment_dir(config)
     if 'comment_ext' not in config:
         config['comment_ext'] = 'cmt'
 

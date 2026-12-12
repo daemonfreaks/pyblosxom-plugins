@@ -236,3 +236,65 @@ def test_comments_js_is_not_served(blog):
 
     assert "the script of the comments plugin" not in ours.body
     assert "the script of the comments plugin" in theirs.body
+
+
+class FakeRequest:
+    def __init__(self, config):
+        self._config = config
+
+    def get_configuration(self):
+        return self._config
+
+
+def load_plugin(blog):
+    blog.write_entry("first.txt")
+    blog.render("/", load_plugins=OURS)
+    import readonly_comments
+    return readonly_comments
+
+
+def test_verify_installation(blog):
+    plugin = load_plugin(blog)
+    os.makedirs(os.path.join(blog.datadir, "comments"))
+
+    assert plugin.verify_installation(FakeRequest({"datadir": blog.datadir}))
+    assert plugin.verify_installation(FakeRequest({
+        "datadir": blog.datadir, "comment_dir": blog.flavourdir,
+        "load_plugins": ["recent", "readonly_comments"]}))
+
+
+def test_verify_installation_reports_a_missing_comment_dir(blog, capsys):
+    plugin = load_plugin(blog)
+
+    ok = plugin.verify_installation(FakeRequest({"datadir": blog.datadir}))
+
+    out = capsys.readouterr().out
+    assert not ok
+    assert "comment_dir" in out
+    assert os.path.join(blog.datadir, "comments") in out
+
+
+def test_verify_installation_reports_a_comment_dir_that_is_a_file(
+        blog, capsys):
+    plugin = load_plugin(blog)
+    path = blog.write_entry("first.txt")
+
+    ok = plugin.verify_installation(FakeRequest({
+        "datadir": blog.datadir, "comment_dir": path}))
+
+    assert not ok
+    assert path in capsys.readouterr().out
+
+
+def test_verify_installation_reports_the_comments_plugin_loaded_too(
+        blog, capsys):
+    plugin = load_plugin(blog)
+    os.makedirs(os.path.join(blog.datadir, "comments"))
+
+    ok = plugin.verify_installation(FakeRequest({
+        "datadir": blog.datadir,
+        "load_plugins": ["Pyblosxom.plugins.comments",
+                         "readonly_comments"]}))
+
+    assert not ok
+    assert "Pyblosxom.plugins.comments" in capsys.readouterr().out
