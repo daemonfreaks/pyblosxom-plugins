@@ -428,3 +428,17 @@ def test_verify_installation_reports_the_comments_plugin_loaded_too(
 
     assert not ok
     assert "Pyblosxom.plugins.comments" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("value", [None, [], 5, ""])
+def test_verify_installation_reports_a_comment_dir_that_is_no_path(
+        blog, value, capsys):
+    plugin = load_plugin(blog)
+
+    ok = plugin.verify_installation(FakeRequest({
+        "datadir": blog.datadir, "comment_dir": value}))
+
+    out = capsys.readouterr().out
+    assert not ok
+    assert "comment_dir" in out
+    assert repr(value) in out
