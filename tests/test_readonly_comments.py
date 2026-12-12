@@ -1,4 +1,5 @@
 import os
+from urllib.parse import urlencode
 
 import pytest
 
@@ -165,8 +166,9 @@ def test_missing_comment_dir_gives_no_comments(blog):
 def test_the_plugin_has_five_callbacks_and_no_others(blog):
     blog.write_entry("first.txt")
     blog.render("/", load_plugins=OURS)
-    import readonly_comments
     from Pyblosxom.plugins import comments
+
+    import readonly_comments
 
     names = {name for name in dir(readonly_comments)
              if name.startswith("cb_")}
@@ -174,3 +176,63 @@ def test_the_plugin_has_five_callbacks_and_no_others(blog):
     assert names == {"cb_start", "cb_prepare", "cb_head", "cb_story",
                      "cb_story_end"}
     assert readonly_comments.cb_head is comments.cb_head
+
+
+FIELDS = {"title": "Spam", "author": "Spammer", "body": "Buy now"}
+
+
+def stored_files(blog):
+    top = os.path.join(blog.datadir, "comments")
+    return sorted(os.path.join(dirpath, name)
+                  for dirpath, _, names in os.walk(top) for name in names)
+
+
+@pytest.mark.parametrize("post, query_string", [
+    (FIELDS, ""),                      # an ordinary POST
+    ({**FIELDS, "ajax": "post"}, ""),  # an AJAX POST
+    (None, urlencode(FIELDS)),         # the fields on a GET
+])
+def test_nothing_is_stored(blog, post, query_string):
+    write_blog(blog)
+    before = stored_files(blog)
+
+    result = blog.render("/cat/first.html", query_string=query_string,
+                         post=post, load_plugins=OURS)
+
+    assert stored_files(blog) == before
+    assert result.status == "200 OK"
+    assert "3 comments" in result.body   # the whole page, for AJAX too
+    assert "Buy now" not in result.body
+    # the control: the comments plugin does store this request
+    blog.render("/cat/first.html", query_string=query_string, post=post,
+                load_plugins=THEIRS)
+    assert len(stored_files(blog)) > len(before)
+
+
+def test_form_and_preview_are_never_rendered(blog):
+    write_blog(blog)
+    write_templates(blog, form='<form id="comment-form"></form>\n')
+    preview = {**FIELDS, "preview": "1"}
+
+    plain = blog.render("/cat/first.html", load_plugins=OURS)
+    ours, theirs = both(blog, "/cat/first.html", post=preview)
+
+    for body in (plain.body, ours.body):
+        assert "3 comments" in body
+        assert 'id="comment-form"' not in body
+        assert 'id="preview"' not in body
+        assert "Buy now" not in body
+    assert 'id="comment-form"' in theirs.body
+    assert 'id="preview"' in theirs.body
+
+
+def test_comments_js_is_not_served(blog):
+    write_blog(blog)
+    with open(os.path.join(blog.plugindir, "comments.js"), "w",
+              encoding="utf-8") as f:
+        f.write("// the script of the comments plugin\n")
+
+    ours, theirs = both(blog, "/comments.js")
+
+    assert "the script of the comments plugin" not in ours.body
+    assert "the script of the comments plugin" in theirs.body
