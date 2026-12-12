@@ -68,10 +68,14 @@ def verify_installation(request):
     config = request.get_configuration()
     good = True
     comment_dir = _comment_dir(config)
-    if not os.path.isdir(comment_dir):
+    # a value that is not a path at all (None, a list) is reported in
+    # the same way; os.path.isdir would raise for it, or take a number
+    # for a file descriptor
+    if (not isinstance(comment_dir, (str, os.PathLike))
+            or not os.path.isdir(comment_dir)):
         print('comment_dir must be the directory of the stored comments, '
-              'but it is %s, which is not a directory.  No comments will '
-              'be shown.' % comment_dir)
+              'but it is %r, which is not a directory.  No comments will '
+              'be shown.' % (comment_dir,))
         good = False
     if 'Pyblosxom.plugins.comments' in (config.get('load_plugins') or ()):
         print('Pyblosxom.plugins.comments is in load_plugins too.  Load '
