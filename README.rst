@@ -214,7 +214,6 @@ Settings, the same as in ``Pyblosxom.plugins.comments``:
     comments.
 
 
-
 recent
 ------
 
