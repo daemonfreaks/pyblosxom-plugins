@@ -4,12 +4,14 @@ with the plugins of this repository loaded.
 """
 
 import glob
+import html
 import io
 import locale
 import logging
 import os
 import sys
 import time
+from urllib.parse import urlencode
 
 import pytest
 from Pyblosxom import plugin_utils, tools
@@ -119,6 +121,36 @@ class Blog:
             os.utime(path, (mtime, mtime))
         return path
 
+    def write_comment(self, entry_filename, pub_date, author="Alice",
+                      title="A comment", description="Nice post", link="",
+                      comment_dir=None, ext="cmt", raw=None):
+        """
+        Writes a comment file for the entry, as
+        Pyblosxom.plugins.comments stores one, and returns its path:
+        ``<comment_dir>/<path of the entry without the
+        extension>-<pub_date>.<ext>``.  ``pub_date`` is the time of the
+        comment in seconds since the epoch, as a string
+        (``"1500000000.0"``).  ``comment_dir`` is ``comments`` in the
+        datadir unless it is given.  ``raw`` is written as the whole
+        content of the file, for a file that is not a comment.
+        """
+        if comment_dir is None:
+            comment_dir = os.path.join(self.datadir, "comments")
+        name = os.path.splitext(entry_filename)[0]
+        path = os.path.join(comment_dir, "%s-%s.%s" % (name, pub_date, ext))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        if raw is None:
+            fields = [("title", title), ("author", author), ("link", link),
+                      ("description", description), ("pubDate", pub_date),
+                      ("source", "")]
+            items = "".join("<%s>%s</%s>\n" % (key, html.escape(value), key)
+                            for key, value in fields)
+            raw = ('<?xml version="1.0" encoding="utf-8"?>\n'
+                   '<item>\n%s</item>\n' % items)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(raw)
+        return path
+
     def write_plugin(self, name, source):
         """
         Writes a plugin for the test into a directory of its own, which
@@ -149,11 +181,13 @@ class Blog:
             self._monkeypatch.delitem(sys.modules, name, raising=False)
 
     def render(self, path_info="/", query_string="", cookie=None,
-               load_plugins=(), **config):
+               load_plugins=(), post=None, **config):
         """
-        Takes a GET request through Pyblosxom with the plugins named in
+        Takes a request through Pyblosxom with the plugins named in
         ``load_plugins`` and returns the status, the headers and the
-        body.  Keyword arguments are added to the configuration.
+        body.  It is a GET request, or with ``post`` (a dict of form
+        fields) a POST of that form.  Other keyword arguments are added
+        to the configuration.
 
         Every call starts with no plugin loaded, as a new process would.
         """
@@ -170,6 +204,13 @@ class Blog:
                    "HTTP_HOST": "example.com",
                    "wsgi.url_scheme": "http",
                    "wsgi.input": io.BytesIO()}
+        if post is not None:
+            form = urlencode(post).encode("utf-8")
+            environ.update({
+                "REQUEST_METHOD": "POST",
+                "CONTENT_TYPE": "application/x-www-form-urlencoded",
+                "CONTENT_LENGTH": str(len(form)),
+                "wsgi.input": io.BytesIO(form)})
         if cookie is not None:
             environ["HTTP_COOKIE"] = cookie
         p = Pyblosxom(config, environ)
