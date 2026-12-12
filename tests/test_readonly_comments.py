@@ -1,7 +1,9 @@
 import os
+import smtplib
 from urllib.parse import urlencode
 
 import pytest
+from Pyblosxom import forms
 
 OURS = ["readonly_comments"]
 THEIRS = ["Pyblosxom.plugins.comments"]
@@ -21,7 +23,8 @@ def write_templates(blog, form=""):
         '<div id="comments">$(num_comments) comments</div>\n')
     blog.write_template(
         "html", "comment",
-        '<div class="comment">$(cmt_title)|$(cmt_author)|$(cmt_link)|'
+        '<div class="comment">$(file_path)|$(cmt_title)|$(cmt_author)|'
+        '$(cmt_link)|'
         '$(cmt_optionally_linked_author)|$(cmt_time)|$(cmt_pubDate)|'
         '$(cmt_w3cdate)|$(cmt_date)|$(cmt_description)</div>\n')
     blog.write_template("html", "comment-form", form)
@@ -64,8 +67,8 @@ def both(blog, path_info, **kwargs):
 PAGES = [
     # the page of an entry: its comments
     ("/cat/first.html", "",
-     ["3 comments", "Alice", "Bob", "Mallory", "<b>bold</b>",
-      'data-file="yes"'],
+     ["3 comments", "cat/first|A comment|Alice", "Bob", "Mallory",
+      "<b>bold</b>", 'data-file="yes"'],
      ["<script", "javascript:"]),
     ("/cat/second.html", "", ["0 comments"], ['class="comment"']),
     ("/top.html", "", ["1 comments", "Erin"], []),
@@ -81,6 +84,8 @@ PAGES = [
     ("/solo/", "x=1&showcomments=yes", ["Carol"], []),
     ("/solo/", "showcomments=no", [], ['id="comments"']),
     ("/solo/", "showcomments=YES", [], ['id="comments"']),
+    ("/solo/", "showcomments=no&showcomments=yes", [], ['id="comments"']),
+    ("/solo/", "showcomments=yes&showcomments=no", ["Carol"], []),
     ("/cat/", "showcomments=yes", [], ['id="comments"']),
     ("/quiet/", "showcomments=yes", [], ['id="comments"', "Dave"]),
 ]
@@ -163,6 +168,44 @@ def test_missing_comment_dir_gives_no_comments(blog):
     assert "0 comments" in ours.body
 
 
+MAKES_AN_ENTRY = """
+import time
+
+from Pyblosxom.entries import base
+
+
+def cb_filelist(args):
+    return [base.generate_entry(args["request"], {"title": "Made up"},
+                                "<p>Not from a file</p>", time.localtime())]
+"""
+
+
+@pytest.mark.parametrize("query_string", ["", "showcomments=yes"])
+def test_entry_that_is_not_a_file_has_no_comments(blog, query_string):
+    # an entry that another plugin makes up has no absolute_path
+    write_blog(blog)
+    blog.write_plugin("makes_an_entry", MAKES_AN_ENTRY)
+
+    ours = blog.render("/", query_string=query_string,
+                       load_plugins=["makes_an_entry", *OURS])
+    theirs = blog.render("/", query_string=query_string,
+                         load_plugins=["makes_an_entry", *THEIRS])
+
+    assert ours.status == "200 OK"
+    assert ours.body == theirs.body
+    assert "<h2>Made up</h2>" in ours.body
+    assert 'id="comments"' not in ours.body
+
+
+def test_page_that_is_not_found_is_the_same(blog):
+    write_blog(blog)
+
+    ours, theirs = both(blog, "/no/such/entry.html")
+
+    assert ours.status == theirs.status == "404 Not Found"
+    assert ours.body == theirs.body
+
+
 def test_the_plugin_has_five_callbacks_and_no_others(blog):
     blog.write_entry("first.txt")
     blog.render("/", load_plugins=OURS)
@@ -207,6 +250,93 @@ def test_nothing_is_stored(blog, post, query_string):
     blog.render("/cat/first.html", query_string=query_string, post=post,
                 load_plugins=THEIRS)
     assert len(stored_files(blog)) > len(before)
+
+
+@pytest.fixture
+def form_access(monkeypatch):
+    """
+    Returns a list that gets an item for every time something looks
+    for a field in the form of a request: the name of the method of
+    the form and its arguments.
+    """
+    seen = []
+
+    def recording(name, method):
+        def recorder(self, *args):
+            seen.append((name, *args))
+            return method(self, *args)
+        return recorder
+
+    for name in ("__getitem__", "__contains__", "__iter__", "keys",
+                 "getvalue", "getfirst", "getlist"):
+        monkeypatch.setattr(forms.Form, name,
+                            recording(name, getattr(forms.Form, name)))
+    return seen
+
+
+def test_the_form_is_not_read(blog, form_access):
+    # Pyblosxom itself looks into the form, for the flavour.  The plugin
+    # must add nothing to that.
+    write_blog(blog)
+
+    blog.render("/cat/first.html", post=FIELDS)
+    without_a_plugin = list(form_access)
+    form_access.clear()
+    blog.render("/cat/first.html", post=FIELDS, load_plugins=OURS)
+    ours = list(form_access)
+    form_access.clear()
+    blog.render("/cat/first.html", post=FIELDS, load_plugins=THEIRS)
+    theirs = list(form_access)
+
+    assert ours == without_a_plugin
+    assert ("__contains__", "title") in theirs   # the control
+
+
+def test_no_mail_is_sent(blog, monkeypatch):
+    write_blog(blog)
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, host):
+            pass
+
+        def sendmail(self, from_addr, to_addrs, msg):
+            sent.append(to_addrs)
+
+        def quit(self):
+            pass
+
+    monkeypatch.setattr(smtplib, "SMTP", FakeSMTP)
+    mail = {"comment_smtp_server": "localhost",
+            "comment_smtp_from": "blog@example.com",
+            "comment_smtp_to": "owner@example.com"}
+
+    blog.render("/cat/first.html", post=FIELDS, load_plugins=OURS, **mail)
+    assert sent == []
+    # the control: the comments plugin sends a mail for this request
+    blog.render("/cat/first.html", post=FIELDS, load_plugins=THEIRS, **mail)
+    assert sent == ["owner@example.com"]
+
+
+REJECTS = """
+def cb_prepare(args):
+    data = args["request"].get_data()
+    data["rejected"] = True
+    data["comment_message"] = "Rejected by the test"
+"""
+
+
+def test_message_about_a_rejected_comment_is_never_rendered(blog):
+    write_blog(blog)
+    blog.write_plugin("rejects", REJECTS)
+
+    ours = blog.render("/cat/first.html", load_plugins=["rejects", *OURS])
+    theirs = blog.render("/cat/first.html",
+                         load_plugins=["rejects", *THEIRS])
+
+    assert "3 comments" in ours.body
+    assert "Rejected by the test" not in ours.body
+    assert "Rejected by the test" in theirs.body
 
 
 def test_form_and_preview_are_never_rendered(blog):
