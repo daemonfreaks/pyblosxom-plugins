@@ -6,16 +6,17 @@ Plugins for Pyblosxom_, a file-based blog system.
 
 .. _Pyblosxom: https://github.com/daemonfreaks/pyblosxom
 
-============  ===========================================================
-Plugin        What it does
-============  ===========================================================
-dirtitle_     Puts the path of a category or date page in the page title
-entrymtime_   Sets the date of an entry from its metadata
-ogp_          Adds Open Graph protocol tags to the pages
-recent_       Lists the most recent entries
-sitemap_      Serves a ``sitemap.xml`` of the entries
-sp_           Lets a visitor switch to the ``sp`` flavour and stay in it
-============  ===========================================================
+==================  ===========================================================
+Plugin              What it does
+==================  ===========================================================
+dirtitle_           Puts the path of a category or date page in the page title
+entrymtime_         Sets the date of an entry from its metadata
+ogp_                Adds Open Graph protocol tags to the pages
+readonly_comments_  Shows the stored comments and accepts no new ones
+recent_             Lists the most recent entries
+sitemap_            Serves a ``sitemap.xml`` of the entries
+sp_                 Lets a visitor switch to the ``sp`` flavour and stay in it
+==================  ===========================================================
 
 
 Requirements
@@ -54,7 +55,10 @@ Installation
 
 3. Check the settings.  ``dirtitle``, ``recent`` and ``sitemap`` report
    settings they cannot use, and ``entrymtime`` says so if
-   python-dateutil is missing.  ``ogp`` and ``sp`` check nothing.
+   python-dateutil is missing.  ``readonly_comments`` reports a
+   missing directory of comments, and a blog that loads
+   ``Pyblosxom.plugins.comments`` too.  ``ogp`` and ``sp`` check
+   nothing.
 
    .. code-block:: sh
 
@@ -167,6 +171,47 @@ Settings, all of them optional:
 
 ``ogp_fb_author_url``
     The value of ``article:author`` on the pages of entries.
+
+
+readonly_comments
+-----------------
+
+Shows the comments that ``Pyblosxom.plugins.comments`` stored, and
+accepts no new ones.  It is for a blog that has closed its comments
+and still wants to show the ones it has.
+
+Load it in place of ``Pyblosxom.plugins.comments``, not along with
+it.  The flavour needs no changes: everything about showing comments
+is as in ``Pyblosxom.plugins.comments``, which comes with Pyblosxom
+and has the description of the templates and their variables.
+
+* ``$(num_comments)`` is set on every entry.
+* On the page of an entry, the ``comment-story`` template is added to
+  the story and the ``comment`` template is rendered for each comment,
+  oldest first.  The ``$(cmt_...)`` variables are the same and are
+  made safe in the same way.
+* ``showcomments=yes`` in the query string, the ``nocomments``
+  property of an entry and the ``comment-head`` template work as they
+  do there.
+* Trackbacks are stored in the same files, so they are shown too.
+
+Everything about accepting comments is gone: the ``comment-form`` and
+``comment-preview`` templates are never rendered, a POST stores
+nothing, no mail is sent and ``/comments.js`` is not served.  The
+plugin never writes a file.
+
+Settings, the same as in ``Pyblosxom.plugins.comments``:
+
+``comment_dir``
+    The directory of the comments.  The default is ``comments`` in the
+    datadir.
+
+``comment_ext``
+    The extension of the comment files.  The default is ``cmt``.
+
+``comment_nofollow``
+    Set it to ``1`` to add ``rel="nofollow"`` to the links in the
+    comments.
 
 
 recent
