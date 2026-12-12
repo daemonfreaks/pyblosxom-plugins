@@ -1,0 +1,176 @@
+import os
+
+import pytest
+
+OURS = ["readonly_comments"]
+THEIRS = ["Pyblosxom.plugins.comments"]
+
+
+def write_templates(blog, form=""):
+    blog.write_template(
+        "html", "head",
+        '<html><body data-file="$(bl_type_file)" '
+        'data-show="$(display_comment_default)">\n')
+    blog.write_template(
+        "html", "story",
+        '<div class="story"><h2>$(title)</h2>'
+        '<a class="count">$(num_comments) Comments</a>$(body)</div>\n')
+    blog.write_template(
+        "html", "comment-story",
+        '<div id="comments">$(num_comments) comments</div>\n')
+    blog.write_template(
+        "html", "comment",
+        '<div class="comment">$(cmt_title)|$(cmt_author)|$(cmt_link)|'
+        '$(cmt_optionally_linked_author)|$(cmt_time)|$(cmt_pubDate)|'
+        '$(cmt_w3cdate)|$(cmt_date)|$(cmt_description)</div>\n')
+    blog.write_template("html", "comment-form", form)
+    blog.write_template(
+        "html", "comment-preview",
+        '<div id="preview">$(cmt_description)</div>\n')
+
+
+def write_blog(blog):
+    write_templates(blog)
+    blog.write_entry("cat/first.txt", title="First")
+    blog.write_comment("cat/first.txt", "1600000000.0", author="Bob",
+                       description="Second comment",
+                       link="http://example.org/bob")
+    blog.write_comment("cat/first.txt", "1500000000.0", author="Alice",
+                       description="First comment")
+    blog.write_comment("cat/first.txt", "1550000000.0", author="Mallory",
+                       description="<script>alert(1)</script><b>bold</b>",
+                       link="javascript:alert(1)")
+    blog.write_comment("cat/first.txt", "1560000000.0",
+                       raw="this is not XML")
+    blog.write_entry("cat/second.txt", title="Second")
+    blog.write_entry("solo/only.txt", title="Only")
+    blog.write_comment("solo/only.txt", "1500000000.0", author="Carol",
+                       description="日本語のコメント")
+    blog.write_entry("quiet/closed.txt", title="Closed",
+                     metadata=["#nocomments 1"])
+    blog.write_comment("quiet/closed.txt", "1500000000.0", author="Dave")
+    blog.write_entry("top.txt", title="Top")
+    blog.write_comment("top.txt", "1500000000.0", author="Erin")
+
+
+def both(blog, path_info, **kwargs):
+    ours = blog.render(path_info, load_plugins=OURS, **kwargs)
+    theirs = blog.render(path_info, load_plugins=THEIRS, **kwargs)
+    return ours, theirs
+
+
+# (path, query string, what the page has, what it must not have)
+PAGES = [
+    # the page of an entry: its comments
+    ("/cat/first.html", "",
+     ["3 comments", "Alice", "Bob", "Mallory", "<b>bold</b>",
+      'data-file="yes"'],
+     ["<script", "javascript:"]),
+    ("/cat/second.html", "", ["0 comments"], ['class="comment"']),
+    ("/top.html", "", ["1 comments", "Erin"], []),
+    ("/quiet/closed.html", "", [], ['id="comments"', "Dave"]),
+    ("/cat/first.html", "showcomments=no", ["3 comments"], []),
+    # a listing: the count only
+    ("/", "", ["3 Comments", "0 Comments"], ['id="comments"', "Alice"]),
+    ("/cat/", "", ["3 Comments"], ['id="comments"', 'data-file="yes"']),
+    ("/solo/", "", ["1 Comments"], ['id="comments"', "Carol"]),
+    # showcomments=yes: also on a listing that has one entry
+    ("/solo/", "showcomments=yes", ["1 comments", "Carol",
+                                    "日本語のコメント"], []),
+    ("/solo/", "x=1&showcomments=yes", ["Carol"], []),
+    ("/solo/", "showcomments=no", [], ['id="comments"']),
+    ("/solo/", "showcomments=YES", [], ['id="comments"']),
+    ("/cat/", "showcomments=yes", [], ['id="comments"']),
+    ("/quiet/", "showcomments=yes", [], ['id="comments"', "Dave"]),
+]
+
+
+@pytest.mark.parametrize("path_info, query_string, present, absent", PAGES)
+def test_shows_what_the_comments_plugin_shows(
+        blog, path_info, query_string, present, absent):
+    write_blog(blog)
+
+    ours, theirs = both(blog, path_info, query_string=query_string)
+
+    assert ours.status == "200 OK"
+    assert ours.body == theirs.body
+    for text in present:
+        assert text in ours.body
+    for text in absent:
+        assert text not in ours.body
+
+
+def test_comments_are_listed_oldest_first(blog):
+    write_blog(blog)
+
+    body = blog.render("/cat/first.html", load_plugins=OURS).body
+
+    assert body.index("Alice") < body.index("Mallory") < body.index("Bob")
+
+
+@pytest.mark.parametrize("path_info, replaced", [
+    ("/solo/only.html", True), ("/solo/", True), ("/cat/", False)])
+def test_comment_head_replaces_head_on_a_page_with_one_entry(
+        blog, path_info, replaced):
+    write_blog(blog)
+    blog.write_template("html", "comment-head",
+                        "<html><body>comment-head: $(title)\n")
+
+    ours, theirs = both(blog, path_info)
+
+    assert ours.body == theirs.body
+    assert ("comment-head: Only" in ours.body) is replaced
+
+
+def test_settings_of_the_comments_plugin_are_honoured(blog, tmp_path):
+    write_blog(blog)
+    stored = str(tmp_path / "stored")
+    blog.write_comment("cat/first.txt", "1500000000.0", author="Frank",
+                       link="http://example.org/frank",
+                       comment_dir=stored, ext="xml")
+
+    ours, theirs = both(blog, "/cat/first.html", comment_dir=stored,
+                        comment_ext="xml", comment_nofollow=1)
+
+    assert ours.body == theirs.body
+    assert "1 comments" in ours.body
+    assert "Frank" in ours.body
+    assert 'rel="nofollow"' in ours.body
+    assert "Alice" not in ours.body
+
+
+def test_flavour_without_comment_templates(blog):
+    # the sp flavour of the fixture has head, story and foot only
+    write_blog(blog)
+
+    ours, theirs = both(blog, "/cat/first.sp")
+
+    assert ours.status == "200 OK"
+    assert ours.body == theirs.body
+    assert "Alice" not in ours.body
+
+
+def test_missing_comment_dir_gives_no_comments(blog):
+    write_templates(blog)
+    blog.write_entry("cat/first.txt")
+    assert not os.path.exists(os.path.join(blog.datadir, "comments"))
+
+    ours, theirs = both(blog, "/cat/first.html")
+
+    assert ours.status == "200 OK"
+    assert ours.body == theirs.body
+    assert "0 comments" in ours.body
+
+
+def test_the_plugin_has_five_callbacks_and_no_others(blog):
+    blog.write_entry("first.txt")
+    blog.render("/", load_plugins=OURS)
+    import readonly_comments
+    from Pyblosxom.plugins import comments
+
+    names = {name for name in dir(readonly_comments)
+             if name.startswith("cb_")}
+
+    assert names == {"cb_start", "cb_prepare", "cb_head", "cb_story",
+                     "cb_story_end"}
+    assert readonly_comments.cb_head is comments.cb_head
