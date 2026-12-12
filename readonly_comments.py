@@ -2,6 +2,39 @@
 Shows the comments that ``Pyblosxom.plugins.comments`` stored, and
 accepts no new ones.  It is for a blog that has closed its comments
 and still wants to show the ones it has.
+
+Load it in place of ``Pyblosxom.plugins.comments``, not along with
+it.  The flavour needs no changes: everything about showing comments
+is as in ``Pyblosxom.plugins.comments``, which comes with Pyblosxom
+and has the description of the templates and their variables.
+
+* ``$(num_comments)`` is set on every entry.
+* On the page of an entry, the ``comment-story`` template is added to
+  the story and the ``comment`` template is rendered for each comment,
+  oldest first.  The ``$(cmt_...)`` variables are the same and are
+  made safe in the same way.
+* ``showcomments=yes`` in the query string, the ``nocomments``
+  property of an entry and the ``comment-head`` template work as they
+  do there.
+* Trackbacks are stored in the same files, so they are shown too.
+
+Everything about accepting comments is gone: the ``comment-form`` and
+``comment-preview`` templates are never rendered, a POST stores
+nothing, no mail is sent and ``/comments.js`` is not served.  The
+plugin never writes a file.
+
+Settings, the same as in ``Pyblosxom.plugins.comments``:
+
+``comment_dir``
+    The directory of the comments.  The default is ``comments`` in the
+    datadir.
+
+``comment_ext``
+    The extension of the comment files.  The default is ``cmt``.
+
+``comment_nofollow``
+    Set it to ``1`` to add ``rel="nofollow"`` to the links in the
+    comments.
 """
 
 __author__ = 'Junji NAKANISHI <jun-g@daemonfreaks.com>'
